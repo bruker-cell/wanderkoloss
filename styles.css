@@ -133,10 +133,10 @@ body {
   left: 10px;
   right: 10px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
   z-index: 15;
 }
@@ -145,12 +145,12 @@ body {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 3px;
   background: linear-gradient(180deg, rgba(56, 44, 34, 0.94) 0%, var(--wood-panel) 100%);
   border: 1.5px solid var(--brass-dim);
   border-radius: 10px;
-  padding: 4px 8px;
+  padding: 3px 5px;
   backdrop-filter: blur(6px);
   box-shadow: var(--timber-shadow);
 }
@@ -158,35 +158,56 @@ body {
 .res-chip {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 11.5px;
+  gap: 2px;
+  font-size: 10px;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
-  padding: 1px 4px;
-  border-radius: 6px;
+  padding: 1px 3px;
+  border-radius: 5px;
   background: rgba(18, 13, 9, 0.28);
   border: 1px solid rgba(201, 156, 78, 0.16);
 }
 
 .status-pill {
-  font-size: 11.5px;
+  font-size: 10px;
   font-weight: 600;
-  gap: 6px;
+  gap: 3px;
 }
 
 .status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   white-space: nowrap;
 }
 
 .hud-sep {
   width: 1px;
-  height: 13px;
+  height: 11px;
   background: var(--brass-dim);
   flex-shrink: 0;
+}
+
+.day-clock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #6ab2d8 0%, #5ea0c9 50%, #243354 50%, #18233d 100%);
+  border: 1.5px solid var(--brass);
+  overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.clock-dial {
+  width: 18px;
+  height: 18px;
+  transform-origin: center;
+  transition: transform 0.25s linear;
 }
 
 #day-badge {
@@ -198,13 +219,13 @@ body {
 #climate-badge {
   color: var(--muted);
   font-weight: 500;
-  font-size: 11px;
+  font-size: 10px;
 }
 
 .weather-chip {
-  padding: 1px 6px;
+  padding: 1px 4px;
   border-radius: 99px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   background: rgba(201, 156, 78, 0.14);
   border: 1px solid rgba(201, 156, 78, 0.34);
@@ -232,12 +253,12 @@ body {
 .journey-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   white-space: nowrap;
 }
 
 .journey-label {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   color: #bfe6ba;
   letter-spacing: 0.15px;
@@ -245,7 +266,7 @@ body {
 
 .journey-bar {
   display: inline-block;
-  width: 66px;
+  width: 40px;
   height: 7px;
   background: rgba(16, 11, 7, 0.72);
   border: 1px solid rgba(201, 156, 78, 0.42);
@@ -267,15 +288,16 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   background: linear-gradient(180deg, #433528 0%, #31261c 100%);
   color: var(--text);
   border: 1px solid var(--brass-dim);
   border-radius: 7px;
-  padding: 4px 7px;
-  font-size: 11.5px;
+  padding: 3px 5px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255, 238, 200, 0.14);
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
@@ -306,13 +328,67 @@ body {
 }
 
 /* ===========================
+   CLICKABLE ALERT PILL
+   =========================== */
+.alert-pill {
+  position: fixed;
+  top: 46px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, rgba(64, 46, 32, 0.95) 0%, rgba(36, 26, 18, 0.96) 100%);
+  color: #fff2d6;
+  border: 1.5px solid var(--brass);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 16;
+  box-shadow: var(--timber-shadow);
+  backdrop-filter: blur(5px);
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.alert-pill:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.alert-pill.bad {
+  background: linear-gradient(180deg, rgba(132, 42, 46, 0.95) 0%, rgba(84, 24, 28, 0.96) 100%);
+  border-color: #f08982;
+  color: #ffecea;
+  animation: alertPulse 1.8s ease-in-out infinite;
+}
+
+.alert-pill.warn {
+  background: linear-gradient(180deg, rgba(138, 86, 34, 0.95) 0%, rgba(92, 54, 18, 0.96) 100%);
+  border-color: #f0bd73;
+  color: #fff1d8;
+}
+
+.alert-pill.info {
+  background: linear-gradient(180deg, rgba(50, 82, 108, 0.95) 0%, rgba(30, 52, 72, 0.96) 100%);
+  border-color: #8cc5e8;
+  color: #e6f4ff;
+}
+
+@keyframes alertPulse {
+  0%, 100% { box-shadow: var(--timber-shadow), 0 0 0 0 rgba(240, 110, 100, 0.45); }
+  50% { box-shadow: var(--timber-shadow), 0 0 0 5px rgba(240, 110, 100, 0); }
+}
+
+/* ===========================
    ZOOM CONTROLS (Bottom-Right)
    =========================== */
 #zoom-controls {
   position: fixed;
   right: 10px;
   left: auto;
-  bottom: 156px;
+  bottom: 124px;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -336,7 +412,7 @@ body {
   position: fixed;
   top: auto;
   right: auto;
-  bottom: 156px;
+  bottom: 124px;
   left: 10px;
   width: 224px;
   background: linear-gradient(180deg, rgba(54, 42, 32, 0.93) 0%, var(--wood-panel-deep) 100%);
@@ -635,8 +711,15 @@ body {
 
 .insp-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 8px;
+}
+
+.insp-actions > button {
+  min-width: 92px;
+  padding: 7px 9px;
+  font-size: 11.5px;
 }
 
 /* ===========================
@@ -683,14 +766,14 @@ body {
    =========================== */
 #build-bar {
   position: fixed;
-  bottom: 10px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(940px, calc(100vw - 20px));
+  width: min(980px, calc(100vw - 20px));
   background: linear-gradient(180deg, rgba(56, 44, 34, 0.95) 0%, var(--wood-panel-deep) 100%);
   border: 1.5px solid var(--brass);
   border-radius: 13px;
-  padding: 8px 10px;
+  padding: 6px 9px;
   backdrop-filter: blur(6px);
   box-shadow:
     0 10px 28px rgba(10, 7, 4, 0.55),
@@ -698,19 +781,44 @@ body {
   z-index: 14;
 }
 
+#build-bar.collapsed {
+  width: auto;
+  max-width: calc(100vw - 20px);
+  padding: 6px 9px;
+}
+
+#build-bar.collapsed .build-top {
+  margin-bottom: 0;
+}
+
+#build-bar.collapsed #build-buttons,
+#build-bar.collapsed #tool-hint {
+  display: none;
+}
+
 .build-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 7px;
-  flex-wrap: wrap;
+  margin-bottom: 5px;
+  flex-wrap: nowrap;
+}
+
+.build-top-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 #cat-tabs {
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  flex-shrink: 0;
 }
 
 .cat-tab {
@@ -743,9 +851,13 @@ body {
 }
 
 #tool-hint {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
   font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
 }
 
 #build-buttons {
@@ -1109,6 +1221,13 @@ body {
   box-shadow: inset 0 1px 0 rgba(255, 210, 206, 0.22);
 }
 
+/* Keep 1280px desktop top HUD cleanly on one single row */
+@media (max-width: 1380px) {
+  #climate-badge {
+    display: none;
+  }
+}
+
 /* ========================================================
    MOBILE PORTRAIT (390x844) - MUST COME AFTER BASE RULES!
    ======================================================== */
@@ -1118,6 +1237,7 @@ body {
     left: 4px;
     right: 4px;
     gap: 4px;
+    flex-wrap: wrap;
   }
 
   .hud-group {
@@ -1135,7 +1255,8 @@ body {
 
   .status-pill {
     flex: 1 1 auto;
-    gap: 5px;
+    flex-wrap: wrap;
+    gap: 4px 5px;
     font-size: 10.5px;
   }
 
@@ -1255,6 +1376,13 @@ body {
     max-width: calc(100vw - 24px);
   }
 
+  .alert-pill {
+    top: 122px;
+    right: 6px;
+    font-size: 10.5px;
+    padding: 4px 9px;
+  }
+
   #build-bar {
     bottom: 4px;
     left: 4px;
@@ -1265,8 +1393,25 @@ body {
     border-radius: 10px;
   }
 
+  #build-bar.collapsed {
+    width: auto;
+    max-width: none;
+    padding: 4px 6px;
+  }
+
   .build-top {
     margin-bottom: 5px;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+
+  #cat-tabs {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .build-top-right {
+    flex-shrink: 0;
   }
 
   #tool-hint {

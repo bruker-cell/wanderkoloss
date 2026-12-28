@@ -164,6 +164,7 @@ export function createInitialState() {
     toasts: [],
     sporeTimer: 0,
     sporeSpreadTimer: 0,
+    parasiteTimer: 75,
     consumeTimer: 0,
     hornWave: 0,
     petHearts: 0,
@@ -338,6 +339,70 @@ export function demolishTile(state, c, r) {
   return false;
 }
 
+export function upgradeBuilding(state, c, r) {
+  if (state.status !== 'playing') return { ok: false };
+  const tile = getTile(state, c, r);
+  if (!tile || !tile.building || !tile.building.built) return { ok: false };
+  if (tile.building.id !== 'tent') {
+    pushToast(state, 'Nur Zelte können zur Holzhütte ausgebaut werden.', 'info');
+    return { ok: false };
+  }
+  if (!hasTech(state, 'huts')) {
+    pushToast(state, 'Erforsche zuerst „Holzhütten“!', 'warn');
+    return { ok: false };
+  }
+  const hutDef = BUILDINGS.hut;
+  if (!canAfford(state, hutDef.cost)) {
+    pushToast(state, 'Braucht 8 Bretter & 6 Steinplatten für den Ausbau.', 'warn');
+    return { ok: false };
+  }
+  spend(state, hutDef.cost);
+  tile.building = {
+    id: 'hut',
+    built: false,
+    buildProgress: 0,
+    workers: 0,
+    prodTimer: 0,
+    crop: null,
+    damaged: false,
+  };
+  state.selectedTile = { c, r };
+  addFloater(state, c, r, '⬆️ Ausbau: Holzhütte', '#ffe7a3');
+  pushToast(state, 'Zelt wird zur Holzhütte ausgebaut!', 'good');
+  return { ok: true, sound: 'upgrade' };
+}
+
+export function getActiveAlerts(state) {
+  const alerts = [];
+  const parasite = state.tiles.find((t) => t.feature === 'parasite');
+  if (parasite) {
+    alerts.push({ type: 'parasite', label: 'Parasit auf dem Rücken!', tile: { c: parasite.c, r: parasite.r }, severity: 'bad' });
+  }
+  const spores = state.tiles.filter((t) => t.feature === 'spore');
+  if (spores.length > 0) {
+    alerts.push({
+      type: 'spore',
+      label: spores.length === 1 ? '1 Giftspore' : `${spores.length} Giftsporen`,
+      tile: { c: spores[0].c, r: spores[0].r },
+      severity: 'bad',
+    });
+  }
+  if ((state.giant?.hp || 100) < 40) {
+    alerts.push({ type: 'giant_hp', label: 'Koloss verletzt!', tile: null, severity: 'bad' });
+  } else if ((state.giant?.hunger || 100) < 35) {
+    alerts.push({ type: 'giant_hunger', label: 'Koloss hat Hunger', tile: null, severity: 'warn' });
+  }
+  const sickCount = (state.villagers || []).filter((v) => v.sick).length;
+  if (sickCount > 0) {
+    alerts.push({ type: 'sick', label: `${sickCount} krank`, tile: null, severity: 'warn' });
+  }
+  const curNode = state.worldMap ? getMapNode(state.worldMap, state.worldMap.currentNodeId) : null;
+  if (curNode && curNode.next && curNode.next.length > 1 && !state.worldMap.chosenNextId) {
+    alerts.push({ type: 'fork', label: 'Weggabelung voraus', tile: null, severity: 'info' });
+  }
+  return alerts;
+}
+
 export function interactTile(state, c, r) {
   if (state.status !== 'playing') return { ok: false };
   const tile = getTile(state, c, r);
@@ -345,7 +410,18 @@ export function interactTile(state, c, r) {
 
   const tool = state.selectedTool;
 
-  // Inspect mode: select building or harvest natural feature/spore
+  const markOrHarvest = (t) => {
+    if (t.markedHarvest) {
+      return harvestFeature(state, t);
+    }
+    t.markedHarvest = true;
+    t.harvestProgress = 0;
+    const isHazard = t.feature === 'spore' || t.feature === 'parasite';
+    addFloater(state, t.c, t.r, isHazard ? '🧹 Reinigung markiert' : '🪓 Zum Abbau markiert', isHazard ? '#ff9db0' : '#ffe38f');
+    return { ok: true, sound: 'click' };
+  };
+
+  // Inspect mode: select building or mark/harvest natural feature/spore/parasite
   if (tool === 'inspect') {
     if (tile.building) {
       state.selectedTile = { c, r };
@@ -353,14 +429,14 @@ export function interactTile(state, c, r) {
     }
     state.selectedTile = null;
     if (tile.feature) {
-      return harvestFeature(state, tile);
+      return markOrHarvest(tile);
     }
     return { ok: false };
   }
 
   // Harvest / Demolish tool
   if (tool === 'harvest') {
-    if (tile.feature) return harvestFeature(state, tile);
+    if (tile.feature) return markOrHarvest(tile);
     if (tile.building || tile.road) {
       demolishTile(state, c, r);
       return { ok: true, sound: 'harvest' };
@@ -389,6 +465,7 @@ export function interactTile(state, c, r) {
     }
     spend(state, def.cost);
     tile.feature = null;
+    tile.markedHarvest = false;
     tile.road = def.id;
     return { ok: true, sound: 'build' };
   }
@@ -397,8 +474,8 @@ export function interactTile(state, c, r) {
     state.selectedTile = { c, r };
     return { ok: true, sound: 'click' };
   }
-  if (tile.feature === 'spore') {
-    pushToast(state, 'Erst Giftspore entfernen!', 'warn');
+  if (tile.feature === 'spore' || tile.feature === 'parasite') {
+    pushToast(state, 'Erst Giftspore / Parasit entfernen!', 'warn');
     return { ok: false };
   }
   if (def.unique && state.tiles.some((t) => t.building && t.building.id === def.id)) {
@@ -412,6 +489,7 @@ export function interactTile(state, c, r) {
 
   spend(state, def.cost);
   tile.feature = null;
+  tile.markedHarvest = false;
   tile.road = null;
   tile.building = {
     id: def.id,
@@ -436,28 +514,40 @@ export function interactTile(state, c, r) {
 
 function harvestFeature(state, tile) {
   const { c, r, feature } = tile;
-  if (feature === 'spore') {
+  let carried = null;
+  if (feature === 'parasite') {
+    tile.feature = null;
+    state.giant.trust = clamp(state.giant.trust + 3, 0, 100);
+    addFloater(state, c, r, 'Parasit entfernt! +3 Band', '#8ef2a8');
+    pushToast(state, 'Blutsauger-Parasit entfernt! Der Gigant wirkt erleichtert.', 'good');
+  } else if (feature === 'spore') {
     tile.feature = null;
     state.giant.poison = Math.max(0, state.giant.poison - 3);
     addFloater(state, c, r, 'Spore beseitigt!', '#9be58b');
   } else if (feature === 'tree') {
     tile.feature = null;
     state.resources.wood += 6;
+    carried = 'wood';
     addFloater(state, c, r, '+6 Holz', '#e3b074');
   } else if (feature === 'rock') {
     tile.feature = null;
     state.resources.stone += 6;
+    carried = 'stone';
     addFloater(state, c, r, '+6 Stein', '#c4cdd6');
   } else if (feature === 'berry') {
     tile.feature = null;
     state.resources.berries += 7;
+    carried = 'berries';
     addFloater(state, c, r, '+7 Beeren', '#f28b73');
   } else if (feature === 'mushroom') {
     tile.feature = null;
     state.resources.onbuFood += 4;
+    carried = 'onbuFood';
     addFloater(state, c, r, '+4 Giganten-Futter', '#e8c48e');
   }
-  return { ok: true, sound: 'harvest' };
+  tile.markedHarvest = false;
+  tile.harvestProgress = 0;
+  return { ok: true, sound: 'harvest', carried };
 }
 
 export function startResearch(state, techId) {
@@ -676,7 +766,7 @@ export function stepSimulation(state, dt) {
 
   if (state.speed === 0) return;
 
-  const simDt = Math.min(dt, 0.1) * state.speed;
+  const simDt = Math.min(dt, 0.05) * state.speed;
   const biome = BIOMES[state.biome] || BIOMES.grassland;
   const g = state.giant;
 
@@ -1061,6 +1151,28 @@ export function stepSimulation(state, dt) {
     }
   }
 
+  // 8b. Bloodsucker Parasite Event (day >= 2, faster in jungle/ruins)
+  if (state.day >= 2) {
+    const pMult = biome.id === 'jungle' || biome.id === 'ruins' ? 1.55 : 1.0;
+    state.parasiteTimer = (state.parasiteTimer ?? 75) - simDt * pMult;
+    if (state.parasiteTimer <= 0) {
+      state.parasiteTimer = 70 + Math.random() * 22;
+      const spots = state.tiles.filter((t) => !t.blocked && !t.building && !t.feature);
+      if (spots.length > 0) {
+        const pick = spots[Math.floor(Math.random() * spots.length)];
+        pick.feature = 'parasite';
+        pick.road = null;
+        addFloater(state, pick.c, pick.r, '🩸 Parasit!', '#ff5c7a');
+        pushToast(state, 'Ein Blutsauger-Parasit hat sich auf dem Rücken festgesetzt!', 'bad');
+      }
+    }
+  }
+  const activeParasites = state.tiles.filter((t) => t.feature === 'parasite');
+  if (activeParasites.length > 0) {
+    g.hp = clamp(g.hp - simDt * 0.28 * activeParasites.length, 0, 100);
+    g.trust = clamp(g.trust - simDt * 0.12 * activeParasites.length, 0, 100);
+  }
+
   // 9. Villager Needs (Food, Water, Happiness)
   state.consumeTimer += simDt;
   if (state.consumeTimer >= 11) {
@@ -1116,8 +1228,9 @@ export function stepSimulation(state, dt) {
     state.happiness = Math.round(state.happiness * 0.7 + targetHappy * 0.3);
   }
 
-  // 10. Villager Movement & Resource Hauling (faster on roads!)
+  // 10. Villager Movement, Harvest Orders & Resource Hauling (faster on roads!)
   const sites = state.tiles.filter((t) => t.building && !t.building.built);
+  const markedTiles = state.tiles.filter((t) => t.markedHarvest && t.feature);
   const activeBlds = state.tiles.filter((t) => t.building && t.building.built);
   const sourceTiles = state.tiles.filter((t) => !t.blocked && getTileCarryResource(t) !== null);
   const dropoffBlds = activeBlds.filter((t) => {
@@ -1127,6 +1240,33 @@ export function stepSimulation(state, dt) {
 
   for (const v of state.villagers) {
     v.bob += simDt * 7.5;
+
+    // Active harvesting if near a marked harvest tile
+    if (!v.sick && markedTiles.length > 0) {
+      let nearest = null;
+      let nearestD = Infinity;
+      for (const mt of markedTiles) {
+        if (!mt.markedHarvest || !mt.feature) continue;
+        const d = Math.hypot(mt.c - v.x, mt.r - v.y);
+        if (d < nearestD) {
+          nearestD = d;
+          nearest = mt;
+        }
+      }
+      if (nearest) {
+        v.tx = nearest.c;
+        v.ty = nearest.r;
+        if (nearestD < 1.1) {
+          nearest.harvestProgress = (nearest.harvestProgress || 0) + simDt / 1.8;
+          if (nearest.harvestProgress >= 1) {
+            const res = harvestFeature(state, nearest);
+            if (res.carried) v.carrying = res.carried;
+          }
+          continue;
+        }
+      }
+    }
+
     const dx = v.tx - v.x;
     const dy = v.ty - v.y;
     const dist = Math.hypot(dx, dy);

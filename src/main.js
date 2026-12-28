@@ -18,6 +18,7 @@ import {
   adjustWorkers,
   setFarmCrop,
   repairBuilding,
+  upgradeBuilding,
   demolishTile,
   startResearch,
   selectMapBranch,
@@ -25,6 +26,7 @@ import {
   getTile,
   getHousingCap,
   getFreeWorkers,
+  getActiveAlerts,
   hasTech,
   saveGame,
   loadGame,
@@ -41,19 +43,24 @@ import { renderIcon } from './icons.js';
 const gameCanvas = document.getElementById('game-canvas');
 const mapCanvas = document.getElementById('map-canvas');
 const camera = new Camera();
-const renderer = new Renderer3D(gameCanvas, camera);
-const mapRenderer = new MapRenderer(mapCanvas);
-
-window.__WANDERKOLOSS_STATS__ = () => renderer.getRenderStats();
-
 let state = createInitialState();
 let started = false;
 let activeCat = 'housing';
+
+const renderer = new Renderer3D(gameCanvas, camera, {
+  onFootstep: () => {
+    if (started && state.view === 'village' && state.speed > 0) sfx.play('step');
+  },
+});
+const mapRenderer = new MapRenderer(mapCanvas);
+
+window.__WANDERKOLOSS_STATS__ = () => renderer.getRenderStats();
 
 // UI refs
 const resBar = document.getElementById('res-bar');
 const popBadge = document.getElementById('pop-badge');
 const happyBadge = document.getElementById('happy-badge');
+const dayClockDial = document.getElementById('day-clock-dial');
 const dayBadge = document.getElementById('day-badge');
 const biomeBadge = document.getElementById('biome-badge');
 const climateBadge = document.getElementById('climate-badge');
@@ -61,14 +68,17 @@ const weatherBadge = document.getElementById('weather-badge');
 const journeyBar = document.getElementById('journey-bar');
 const journeyFill = document.getElementById('journey-fill');
 const journeyLabel = document.getElementById('journey-label');
+const alertPill = document.getElementById('alert-pill');
 const giantPanel = document.getElementById('giant-panel');
 const btnGiantToggle = document.getElementById('btn-giant-toggle');
 const giantStateBadge = document.getElementById('giant-state-badge');
 const trustLabel = document.getElementById('trust-label');
 const expeditionList = document.getElementById('expedition-list');
+const buildBar = document.getElementById('build-bar');
 const catTabsEl = document.getElementById('cat-tabs');
 const buildButtonsEl = document.getElementById('build-buttons');
 const toolHintEl = document.getElementById('tool-hint');
+const btnBuildToggle = document.getElementById('btn-build-toggle');
 const toastBox = document.getElementById('toast-box');
 
 const inspectorPanel = document.getElementById('inspector-panel');
@@ -78,6 +88,7 @@ const inspWorkers = document.getElementById('insp-workers');
 const inspWorkerCount = document.getElementById('insp-worker-count');
 const inspCrops = document.getElementById('insp-crops');
 const inspCropButtons = document.getElementById('insp-crop-buttons');
+const btnInspUpgrade = document.getElementById('btn-insp-upgrade');
 const btnInspRepair = document.getElementById('btn-insp-repair');
 const btnInspDemolish = document.getElementById('btn-insp-demolish');
 const inspClose = document.getElementById('insp-close');
@@ -108,6 +119,7 @@ const btnResearch = document.getElementById('btn-research');
 const btnPause = document.getElementById('btn-pause');
 const btn1x = document.getElementById('btn-1x');
 const btn2x = document.getElementById('btn-2x');
+const btn4x = document.getElementById('btn-4x');
 const btnMute = document.getElementById('btn-mute');
 const btnSave = document.getElementById('btn-save');
 
@@ -215,7 +227,10 @@ function syncViewOverlays() {
   document.getElementById('giant-panel').hidden = isMap;
   document.getElementById('zoom-controls').hidden = isMap;
   document.getElementById('build-bar').hidden = isMap;
-  if (isMap) inspectorPanel.hidden = true;
+  if (isMap) {
+    inspectorPanel.hidden = true;
+    if (alertPill) alertPill.hidden = true;
+  }
 }
 
 function toggleMapView() {
@@ -276,6 +291,7 @@ function setSpeed(s) {
   btnPause.classList.toggle('active', s === 0);
   btn1x.classList.toggle('active', s === 1);
   btn2x.classList.toggle('active', s === 2);
+  if (btn4x) btn4x.classList.toggle('active', s === 4);
 }
 
 btnMap.addEventListener('click', toggleMapView);
@@ -284,6 +300,7 @@ btnCloseResearch.addEventListener('click', () => (researchModal.hidden = true));
 btnPause.addEventListener('click', () => setSpeed(0));
 btn1x.addEventListener('click', () => setSpeed(1));
 btn2x.addEventListener('click', () => setSpeed(2));
+if (btn4x) btn4x.addEventListener('click', () => setSpeed(4));
 
 btnMute.innerHTML = renderIcon('soundOn') || '🔊';
 btnMute.addEventListener('click', () => {
@@ -310,9 +327,61 @@ if (btnGiantToggle && giantPanel) {
   });
 }
 
-// Keyboard shortcuts
+if (btnBuildToggle && buildBar) {
+  btnBuildToggle.addEventListener('click', () => {
+    const collapsed = buildBar.classList.toggle('collapsed');
+    btnBuildToggle.setAttribute('aria-expanded', String(!collapsed));
+    btnBuildToggle.textContent = collapsed ? '▴' : '▾';
+    sfx.play('click');
+  });
+}
+
+let activeAlert = null;
+let lastBadAlertKey = '';
+
+function focusTile(tile) {
+  if (!tile) return;
+  const localX = tile.c - 13.5;
+  const localZ = tile.r - 7.5;
+  camera.targetZoom = Math.max(camera.targetZoom, 1.05);
+  camera.targetX = Math.max(-520, Math.min(520, -localX / 0.025));
+  camera.targetY = Math.max(-340, Math.min(340, -localZ / 0.023));
+}
+
+if (alertPill) {
+  alertPill.addEventListener('click', () => {
+    if (!activeAlert) return;
+    sfx.play('click');
+    if (activeAlert.type === 'fork') {
+      state.view = 'map';
+      syncViewOverlays();
+    } else if (activeAlert.tile) {
+      if (state.view !== 'village') {
+        state.view = 'village';
+        syncViewOverlays();
+      }
+      focusTile(activeAlert.tile);
+      state.selectedTile = { c: activeAlert.tile.c, r: activeAlert.tile.r };
+    }
+  });
+}
+
+// Keyboard shortcuts & WASD/Arrow camera panning
+const heldKeys = new Set();
+
+function isTypingTarget(el) {
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
 window.addEventListener('keydown', (e) => {
   if (!started) return;
+  const k = e.key.toLowerCase();
+  if (!isTypingTarget(e.target) && (k === 'w' || k === 'a' || k === 's' || k === 'd' || e.key.startsWith('Arrow'))) {
+    heldKeys.add(k);
+    if (e.key.startsWith('Arrow')) e.preventDefault();
+  }
   if (e.key === 'm' || e.key === 'M') toggleMapView();
   else if (e.key === 't' || e.key === 'T') {
     if (researchModal.hidden) openResearchModal();
@@ -326,6 +395,12 @@ window.addEventListener('keydown', (e) => {
     setSpeed(state.speed === 0 ? 1 : 0);
   }
 });
+
+window.addEventListener('keyup', (e) => {
+  heldKeys.delete(e.key.toLowerCase());
+});
+
+window.addEventListener('blur', () => heldKeys.clear());
 
 // Start / End buttons
 btnStartNew.addEventListener('click', () => {
@@ -377,6 +452,13 @@ document.getElementById('btn-worker-minus').addEventListener('click', () => {
 document.getElementById('btn-worker-plus').addEventListener('click', () => {
   if (state.selectedTile) adjustWorkers(state, state.selectedTile.c, state.selectedTile.r, 1);
 });
+if (btnInspUpgrade) {
+  btnInspUpgrade.addEventListener('click', () => {
+    if (!state.selectedTile) return;
+    const res = upgradeBuilding(state, state.selectedTile.c, state.selectedTile.r);
+    if (res.ok && res.sound) sfx.play(res.sound);
+  });
+}
 btnInspRepair.addEventListener('click', () => {
   if (state.selectedTile && repairBuilding(state, state.selectedTile.c, state.selectedTile.r)) {
     sfx.play('build');
@@ -505,6 +587,9 @@ function syncInspector() {
     inspCrops.hidden = true;
   }
 
+  if (btnInspUpgrade) {
+    btnInspUpgrade.hidden = !(b.built && b.id === 'tent');
+  }
   btnInspRepair.hidden = !b.damaged;
 }
 
@@ -519,6 +604,10 @@ function syncHud() {
   popBadge.innerHTML = `${renderIcon('villagers') || '👥'}<span>${state.villagers.length}/${getHousingCap(state)} (Frei:${free}${sick ? ` 🤒${sick}` : ''})</span>`;
   const happyKey = state.happiness >= 65 ? 'happiness' : state.happiness >= 40 ? 'happinessMid' : 'happinessLow';
   happyBadge.innerHTML = `${renderIcon(happyKey) || '😊'}<span>${state.happiness}%</span>`;
+  if (dayClockDial) {
+    const deg = ((state.timeOfDay ?? 0.26) - 0.5) * 360;
+    dayClockDial.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+  }
   dayBadge.innerHTML = `${renderIcon('day') || ''}<span>${state.endless ? `Tag ${state.day}` : `Tag ${state.day}/${TARGET_DAYS}`}</span>`;
 
   const b = BIOMES[state.biome] || BIOMES.grassland;
@@ -539,6 +628,30 @@ function syncHud() {
     journeyFill.style.width = `${pct}%`;
     journeyBar.setAttribute('aria-valuenow', String(pct));
     journeyLabel.textContent = `Zuflucht ${pct}%`;
+  }
+
+  // Clickable priority alert pill
+  if (alertPill) {
+    const alerts = state.view === 'village' && started ? getActiveAlerts(state) : [];
+    activeAlert = alerts[0] || null;
+    if (!activeAlert) {
+      alertPill.hidden = true;
+      lastBadAlertKey = '';
+    } else {
+      alertPill.hidden = false;
+      alertPill.className = `alert-pill ${activeAlert.severity || 'info'}`;
+      const countSuffix = alerts.length > 1 ? ` (+${alerts.length - 1})` : '';
+      alertPill.textContent = `⚠️ ${activeAlert.label}${countSuffix}`;
+      if (activeAlert.severity === 'bad') {
+        const key = `${activeAlert.type}:${activeAlert.tile ? `${activeAlert.tile.c},${activeAlert.tile.r}` : ''}`;
+        if (key !== lastBadAlertKey) {
+          lastBadAlertKey = key;
+          if (sfx.ctx && sfx.ctx.state === 'running') sfx.play('alert');
+        }
+      } else {
+        lastBadAlertKey = '';
+      }
+    }
   }
 
   // Giant status
@@ -612,6 +725,21 @@ let hudTimer = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+
+  // Smooth WASD / Arrow panning on village view
+  if (started && state.view === 'village' && researchModal.hidden && endModal.hidden && startModal.hidden) {
+    let pdx = 0;
+    let pdy = 0;
+    if (heldKeys.has('a') || heldKeys.has('arrowleft')) pdx += 1;
+    if (heldKeys.has('d') || heldKeys.has('arrowright')) pdx -= 1;
+    if (heldKeys.has('w') || heldKeys.has('arrowup')) pdy += 1;
+    if (heldKeys.has('s') || heldKeys.has('arrowdown')) pdy -= 1;
+    if (pdx !== 0 || pdy !== 0) {
+      const len = Math.hypot(pdx, pdy);
+      const speedPx = 380 * dt;
+      camera.panBy((pdx / len) * speedPx, (pdy / len) * speedPx);
+    }
+  }
 
   camera.update(dt);
   if (started) {

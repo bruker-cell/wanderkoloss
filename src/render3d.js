@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRID_COLS, GRID_ROWS, BIOMES, BUILDINGS } from './config.js';
+import { GRID_COLS, GRID_ROWS, BIOMES, BUILDINGS, CROPS } from './config.js';
 import {
   createGiant3D,
   createToonGradient,
@@ -410,9 +410,10 @@ const CARRY_COLORS = {
 const CHIMNEY_BUILDINGS = new Set(['kitchen', 'onbu_kitchen', 'hut', 'decontaminator', 'carpenter', 'stonecutter']);
 
 export class Renderer3D {
-  constructor(canvas, camera) {
+  constructor(canvas, camera, opts = {}) {
     this.canvas = canvas;
     this.camera = camera;
+    this.onFootstep = typeof opts.onFootstep === 'function' ? opts.onFootstep : null;
     this.width = 1280;
     this.height = 720;
     this.hoverTile = null;
@@ -478,7 +479,7 @@ export class Renderer3D {
     this._initAtmosphericLife();
 
     // 7. Hand-Painted 2.5D Ghibli Onbu Giant + Curved Mossy 3D Back Plateau
-    this.giant = createGiant3D(this.spritePack);
+    this.giant = createGiant3D(this.spritePack, { onFootstep: this.onFootstep });
     this.scene.add(this.giant.root);
 
     // 8. Instanced 2.5D Village Layers, Roads, Carried Bundles & Atmospheric Effects
@@ -1084,6 +1085,39 @@ export class Renderer3D {
     this.selectHighlight.visible = false;
     this.selectHighlight.renderOrder = 3;
     anchor.add(this.selectHighlight);
+
+    // 7. Harvest / Clear Order & Parasite Target Markers (1 InstancedMesh draw call)
+    const markerGeo = new THREE.RingGeometry(0.38, 0.56, 20);
+    markerGeo.rotateX(-Math.PI * 0.5);
+    this.harvestMarkers = new THREE.InstancedMesh(
+      markerGeo,
+      new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+      64
+    );
+    this.harvestMarkers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.harvestMarkers.count = 0;
+    this.harvestMarkers.frustumCulled = false;
+    this.harvestMarkers.renderOrder = 3;
+    anchor.add(this.harvestMarkers);
+
+    // 8. Growing Farm Crop Plot Buds (1 InstancedMesh draw call, 4 buds per built farm)
+    const budGeo = new THREE.DodecahedronGeometry(0.18, 0);
+    budGeo.translate(0, 0.14, 0);
+    this.cropPlots = new THREE.InstancedMesh(
+      budGeo,
+      new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      160
+    );
+    this.cropPlots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.cropPlots.count = 0;
+    this.cropPlots.frustumCulled = false;
+    anchor.add(this.cropPlots);
   }
 
   _initEffects() {
@@ -1204,28 +1238,28 @@ export class Renderer3D {
 
   _updateCamera(state, nowSec) {
     const cam = this.camera;
-    const minZ = cam.minZoom || 0.42;
+    const minZ = cam.minZoom || 0.38;
     const maxZ = cam.maxZoom || 1.85;
-    const zoom = clamp(cam.zoom || 1.05, minZ, maxZ);
+    const zoom = clamp(cam.zoom || 0.44, minZ, maxZ);
     const zNorm = clamp((zoom - minZ) / (maxZ - minZ), 0, 1);
     const isPortrait = this.height > this.width;
 
     // True Steam Gameplay Camera:
-    // zNorm = 0.0 (zoom 0.42): Epic side-view of whole seamless dinosaur, 4 legs, tail, sunlit valley & bg_vista
-    // zNorm = 0.44 (zoom 1.05 default): Crisp elevated 3/4 view of village + friendly dino head on right + Ghibli vista
-    // zNorm = 1.0 (zoom 1.85): Close-up village management view
-    const tDist = Math.pow(zNorm, 0.72);
-    const tElev = Math.pow(zNorm, 1.85);
-    const dist = lerp(isPortrait ? 78 : 66, 15.5, tDist);
-    const elev = lerp(0.14, 0.68, tElev); // ~8 deg epic side-view -> ~14.8 deg scenic village+vista default -> ~39 deg close-up
-    const azimuth = lerp(0.05, 0.03, zNorm);
+    // zNorm = 0.0 (zoom 0.38): Wide epic side-view of whole seamless dinosaur, 4 IK legs, sunlit valley & canyon mesas
+    // zNorm ≈ 0.04 (zoom 0.44 default): Balanced Steam hero framing — full village + unobstructed head + legs above dock
+    // zNorm = 1.0 (zoom 1.85): Crisp elevated top-down city-building view
+    const tDist = Math.pow(zNorm, 0.78);
+    const tElev = Math.pow(zNorm, 1.55);
+    const dist = lerp(isPortrait ? 80 : 72, 15.5, tDist);
+    const elev = lerp(0.16, 0.74, tElev); // ~9° side profile -> ~42° close-up
+    const azimuth = lerp(0.04, 0.03, zNorm);
 
-    // Frame village center-left with dinosaur's friendly head clearly visible on the right!
-    const baseOffsetX = lerp(isPortrait ? 1.5 : 3.2, 0.0, Math.pow(zNorm, 1.35));
+    // Frame village center-left with dinosaur's friendly head cleanly inside right edge!
+    const baseOffsetX = lerp(isPortrait ? 1.0 : 4.2, 0.0, Math.pow(zNorm, 1.1));
     const targetX = clamp(baseOffsetX - (cam.x || 0) * 0.025, -14.0, 20.0);
     const targetZ = clamp(-(cam.y || 0) * 0.023, -8.5, 8.5);
     const bodyY = this.giant.bodyGroup.position.y;
-    const targetY = bodyY + BACK_BASE_Y + lerp(-4.4, 0.75, tDist);
+    const targetY = bodyY + BACK_BASE_Y + lerp(-5.0, 0.75, tDist);
 
     this._camTarget.set(targetX, targetY, targetZ);
 
@@ -1368,6 +1402,8 @@ export class Renderer3D {
     let carryCount = 0;
     let scaffoldCount = 0;
     let smokeCount = 0;
+    let markerCount = 0;
+    let cropBudCount = 0;
 
     // Cylindrical-tilted billboard quaternion facing camera cleanly from back's local space
     this._euler.set(
@@ -1403,7 +1439,20 @@ export class Renderer3D {
       bucket.mesh.setColorAt(idx, this._color);
     };
 
-    // 1. Tiles: Roads, Natural Features, Buildings
+    const CROP_BUD_COLORS = {
+      beets: '#c94e5c',
+      cactus: '#5ca650',
+      mushrooms: '#d99f5b',
+      herbs: '#68c978',
+    };
+    const BUD_OFFSETS = [
+      [-0.58, -0.52],
+      [0.58, -0.52],
+      [-0.58, 0.56],
+      [0.58, 0.56],
+    ];
+
+    // 1. Tiles: Roads, Natural Features, Harvest Markers, Buildings & Growing Farm Plots
     for (const tile of state.tiles) {
       if (tile.blocked) continue;
       const pos = tileToBackLocal(tile.c, tile.r);
@@ -1430,9 +1479,26 @@ export class Renderer3D {
           const pulse = 0.92 + Math.sin(nowSec * 4.2 + tile.c) * 0.14;
           pushShadow(pos.x, pos.y, pos.z, 1.15, 0.9);
           pushSprite('spore', pos.x, pos.y, pos.z, pulse, 0, '#e6b8ff');
+        } else if (f === 'parasite') {
+          const pulse = 1.2 + Math.sin(nowSec * 5.6 + tile.c * 0.9) * 0.14;
+          pushShadow(pos.x, pos.y, pos.z, 1.3, 0.98);
+          pushSprite('spore', pos.x, pos.y, pos.z, pulse, 0, '#ff5c7a');
         } else if (this.spriteBuckets[f]) {
           pushShadow(pos.x, pos.y, pos.z, 1.1, 0.88);
           pushSprite(f, pos.x, pos.y, pos.z, 1.0);
+        }
+
+        // Pulsing harvest order or parasite warning ring
+        if ((tile.markedHarvest || f === 'parasite') && markerCount < 64) {
+          const pulseS = 0.95 + Math.sin(nowSec * 5.2 + tile.c + tile.r) * 0.14;
+          this._dummy.position.set(pos.x, pos.y + 0.075, pos.z);
+          this._dummy.rotation.set(0, 0, 0);
+          this._dummy.scale.set(pulseS, 1, pulseS);
+          this._dummy.updateMatrix();
+          this.harvestMarkers.setMatrixAt(markerCount, this._dummy.matrix);
+          this._color.set(f === 'parasite' ? '#ff4f6e' : '#ffcf5c');
+          this.harvestMarkers.setColorAt(markerCount, this._color);
+          markerCount++;
         }
       }
 
@@ -1455,6 +1521,24 @@ export class Renderer3D {
         } else {
           const tint = b.damaged ? (Math.sin(nowSec * 8) > 0 ? '#ff9b85' : '#e08070') : '#ffffff';
           pushSprite(resolvedKey, pos.x, pos.y, pos.z, 1.0, 0, tint);
+
+          // Growing farm crop plots around every built farm
+          if (b.id === 'farm' && this.cropPlots) {
+            const crop = CROPS[b.crop] || CROPS.beets;
+            const growRatio = clamp((b.prodTimer || 0) / (crop.growSec || 18), 0.25, 1.0);
+            const budCol = CROP_BUD_COLORS[b.crop] || '#68c978';
+            for (const [ox, oz] of BUD_OFFSETS) {
+              if (cropBudCount >= 160) break;
+              this._dummy.position.set(pos.x + ox, pos.y + 0.02, pos.z + oz);
+              this._dummy.rotation.set(0, (tile.c + tile.r) * 0.6, 0);
+              this._dummy.scale.set(0.75 + growRatio * 0.45, growRatio * 1.45, 0.75 + growRatio * 0.45);
+              this._dummy.updateMatrix();
+              this.cropPlots.setMatrixAt(cropBudCount, this._dummy.matrix);
+              this._color.set(budCol);
+              this.cropPlots.setColorAt(cropBudCount, this._color);
+              cropBudCount++;
+            }
+          }
 
           if (!b.damaged && CHIMNEY_BUILDINGS.has(b.id) && smokeCount < 46) {
             for (let s = 0; s < 2 && smokeCount < 48; s++) {
@@ -1519,6 +1603,22 @@ export class Renderer3D {
 
     this.smokeInstanced.count = smokeCount;
     if (smokeCount > 0) this.smokeInstanced.instanceMatrix.needsUpdate = true;
+
+    if (this.harvestMarkers) {
+      this.harvestMarkers.count = markerCount;
+      if (markerCount > 0) {
+        this.harvestMarkers.instanceMatrix.needsUpdate = true;
+        if (this.harvestMarkers.instanceColor) this.harvestMarkers.instanceColor.needsUpdate = true;
+      }
+    }
+
+    if (this.cropPlots) {
+      this.cropPlots.count = cropBudCount;
+      if (cropBudCount > 0) {
+        this.cropPlots.instanceMatrix.needsUpdate = true;
+        if (this.cropPlots.instanceColor) this.cropPlots.instanceColor.needsUpdate = true;
+      }
+    }
 
     for (const bucket of Object.values(this.spriteBuckets)) {
       bucket.mesh.count = bucket.count;

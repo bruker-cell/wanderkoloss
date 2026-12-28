@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GRID_COLS, GRID_ROWS } from './config.js';
 
-export const BACK_BASE_Y = 16.0;
+export const BACK_BASE_Y = 15.55;
 export const TILE_SIZE = 1.0;
 
 // Exact ground-lock speed constant matching sim.js:
@@ -228,8 +228,8 @@ function createFallbackGiantTexture(kind) {
 }
 
 function buildBackPlateauGeometry() {
-  const rx = GRID_COLS * 0.5 + 0.52;
-  const rz = GRID_ROWS * 0.5 + 0.52;
+  const rx = GRID_COLS * 0.48 + 0.35;
+  const rz = GRID_ROWS * 0.48 + 0.35;
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -252,7 +252,7 @@ function buildBackPlateauGeometry() {
       const x = nx * rx * wobble;
       const z = nz * rz * wobble;
       let y = getBackSurfaceOffset(x, z);
-      if (ri === rings) y -= 0.16;
+      if (ri === rings) y -= 0.18;
 
       positions.push(x, y, z);
       uvs.push(0.5 + x / (GRID_COLS + 1.4), 0.5 + z / (GRID_ROWS + 1.4));
@@ -282,13 +282,13 @@ function buildBackPlateauGeometry() {
 }
 
 function buildCliffSkirtGeometry() {
-  const rx = GRID_COLS * 0.5 + 0.5;
-  const rz = GRID_ROWS * 0.5 + 0.5;
+  const rx = GRID_COLS * 0.48 + 0.34;
+  const rz = GRID_ROWS * 0.48 + 0.34;
   const radials = 56;
   const levels = [
     { scale: 1.0, yDrop: 0.08, v: 0.0 },
-    { scale: 0.99, yDrop: 0.32, v: 0.48 },
-    { scale: 0.91, yDrop: 0.66, v: 1.0 },
+    { scale: 0.985, yDrop: 0.25, v: 0.48 },
+    { scale: 0.89, yDrop: 0.48, v: 1.0 },
   ];
 
   const positions = [];
@@ -337,7 +337,8 @@ function buildCliffSkirtGeometry() {
  * soft alpha-feathered joints, and dynamic ground contact shadows.
  * @param {Record<string, any> | null} [spritePack]
  */
-export function createGiant3D(spritePack = null) {
+export function createGiant3D(spritePack = null, opts = {}) {
+  const onFootstep = typeof opts.onFootstep === 'function' ? opts.onFootstep : null;
   const gradientMap = createToonGradient();
 
   const baseColors = {
@@ -421,20 +422,21 @@ export function createGiant3D(spritePack = null) {
   villageAnchor.add(cliffMesh);
 
   // 3. Single Seamless Giant Dinosaur Body Plane (tail + torso + neck)
-  const BODY_W = 60.0;
-  const BODY_H = 22.5;
-  const BODY_Z = 6.0;
+  // Scaled slightly wider/taller so the mossy spine cradles the whole village back with zero overhang
+  const BODY_W = 65.0;
+  const BODY_H = 23.6;
+  const BODY_Z = 6.2;
   const bodyFrontMesh = new THREE.Mesh(new THREE.PlaneGeometry(BODY_W, BODY_H), bodyFrontMat);
-  bodyFrontMesh.position.set(-2.1, 10.8, BODY_Z);
+  bodyFrontMesh.position.set(-1.6, 10.65, BODY_Z);
   bodyFrontMesh.renderOrder = 2;
   bodyGroup.add(bodyFrontMesh);
 
   // 4. Articulated 3-Segment 2-Bone IK Dinosaur Legs (4-beat lateral sequence!)
   const legDefs = [
-    { name: 'BL', x: -8.8, y: 8.55, z: -3.0, cycleOffset: 0.0, isBack: true, front: -1, bendDir: 1 },
-    { name: 'FL', x: 6.8, y: 8.45, z: -3.0, cycleOffset: 0.25, isBack: true, front: 1, bendDir: -1 },
-    { name: 'BR', x: -7.1, y: 8.65, z: BODY_Z + 0.34, cycleOffset: 0.5, isBack: false, front: -1, bendDir: 1 },
-    { name: 'FR', x: 8.5, y: 8.55, z: BODY_Z + 0.42, cycleOffset: 0.75, isBack: false, front: 1, bendDir: -1 },
+    { name: 'BL', x: -9.3, y: 8.55, z: -3.0, cycleOffset: 0.0, isBack: true, front: -1, bendDir: 1 },
+    { name: 'FL', x: 7.3, y: 8.45, z: -3.0, cycleOffset: 0.25, isBack: true, front: 1, bendDir: -1 },
+    { name: 'BR', x: -7.5, y: 8.65, z: BODY_Z + 0.34, cycleOffset: 0.5, isBack: false, front: -1, bendDir: 1 },
+    { name: 'FR', x: 9.2, y: 8.55, z: BODY_Z + 0.42, cycleOffset: 0.75, isBack: false, front: 1, bendDir: -1 },
   ];
 
   // Exact pixel-matched segment geometries (PX_PER_UNIT = 22.5, SEG_SIZE = 256 / 22.5)
@@ -492,7 +494,7 @@ export function createGiant3D(spritePack = null) {
 
   // 5. Expressive Dinosaur Head pivoted cleanly at neck tip (soft-blended cuff!)
   const neckPivot = new THREE.Group();
-  neckPivot.position.set(23.5, 18.2, BODY_Z + 0.22);
+  neckPivot.position.set(25.8, 18.6, BODY_Z + 0.22);
   bodyGroup.add(neckPivot);
 
   const headPivot = new THREE.Group();
@@ -740,8 +742,10 @@ export function createGiant3D(spritePack = null) {
 
       // Footfall dust & subtle heavy weight settle on Swing -> Stance transition
       if (!isLying && (state.speed || 0) > 0 && leg.prevInSwing && !inSwing) {
-        spawnDustPuff(footX, def.z, 1.0 + sprintBlend * 0.45);
+        const strength = 1.0 + sprintBlend * 0.45;
+        spawnDustPuff(footX, def.z, strength);
         thumpOffset = Math.min(0.45, thumpOffset + 0.22 + sprintBlend * 0.12);
+        if (onFootstep) onFootstep(strength);
       }
       leg.prevInSwing = inSwing;
 
