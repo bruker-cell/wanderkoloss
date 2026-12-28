@@ -22,7 +22,21 @@ export const SPRITE_KEYS = Object.freeze([
   'mushroom',
   'spore',
   'villager',
+  'giant_head',
+  'giant_body',
+  'giant_leg',
+  'giant_tail',
+  'bg_vista',
 ]);
+
+export const SPRITE_DIMENSIONS = Object.freeze({
+  back_terrain: [512, 512],
+  giant_head: [512, 512],
+  giant_body: [512, 256],
+  giant_leg: [256, 256],
+  giant_tail: [512, 256],
+  bg_vista: [1024, 512],
+});
 
 export const BUILDING_SPRITE_MAP = Object.freeze({
   road: null,
@@ -82,13 +96,19 @@ const FALLBACK_PALETTE = {
   mushroom: ['#cf9246', '#e8d7b2', '#875b2c'],
   spore: ['#8a46b8', '#c66ef0', '#4d2273'],
   villager: ['#d9b86c', '#6c9658', '#6b4b32'],
+  giant_head: ['#7e9458', '#d9ceb2', '#5c7a3b'],
+  giant_body: ['#6f854d', '#8c7654', '#567338'],
+  giant_leg: ['#738553', '#8c7d61', '#546e38'],
+  giant_tail: ['#768c50', '#8c7756', '#567338'],
+  bg_vista: ['#8ab9d4', '#f4e6c8', '#7d9e8a'],
 };
 
 function createFallbackCanvas(key) {
-  const size = key === 'back_terrain' ? 512 : 256;
+  const [width, height] = SPRITE_DIMENSIONS[key] || [256, 256];
+  const size = Math.min(width, height);
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
@@ -96,12 +116,12 @@ function createFallbackCanvas(key) {
 
   if (key === 'back_terrain') {
     ctx.fillStyle = c1;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, width, height);
     for (let i = 0; i < 40; i++) {
       ctx.fillStyle = i % 3 === 0 ? c3 : c2;
       ctx.globalAlpha = i % 3 === 0 ? 0.3 : 0.38;
-      const x = ((i * 149) % size);
-      const y = ((i * 211) % size);
+      const x = ((i * 149) % width);
+      const y = ((i * 211) % height);
       ctx.beginPath();
       ctx.arc(x, y, 24 + (i % 28), 0, Math.PI * 2);
       ctx.fill();
@@ -110,12 +130,74 @@ function createFallbackCanvas(key) {
     return canvas;
   }
 
-  ctx.clearRect(0, 0, size, size);
+  if (key === 'bg_vista') {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, c1);
+    grad.addColorStop(0.68, c2);
+    grad.addColorStop(1, c3);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(255, 250, 238, 0.72)';
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.arc(width * (0.14 + i * 0.15), height * (0.32 + (i % 2) * 0.1), height * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return canvas;
+  }
+
+  ctx.clearRect(0, 0, width, height);
   ctx.strokeStyle = '#3f2a1d';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = Math.max(4, Math.round(size * 0.02));
   ctx.lineJoin = 'round';
 
-  if (key === 'tree' || key === 'berry') {
+  if (key === 'giant_head') {
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.ellipse(width * 0.56, height * 0.54, width * 0.3, height * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c2;
+    ctx.beginPath();
+    ctx.moveTo(width * 0.42, height * 0.34);
+    ctx.quadraticCurveTo(width * 0.22, height * 0.24, width * 0.18, height * 0.14);
+    ctx.quadraticCurveTo(width * 0.34, height * 0.24, width * 0.5, height * 0.32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#2d241b';
+    ctx.beginPath();
+    ctx.arc(width * 0.62, height * 0.48, size * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (key === 'giant_body') {
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.ellipse(width * 0.5, height * 0.5, width * 0.42, height * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = c3;
+    ctx.beginPath();
+    ctx.ellipse(width * 0.5, height * 0.32, width * 0.36, height * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (key === 'giant_leg') {
+    ctx.fillStyle = c1;
+    ctx.fillRect(width * 0.32, height * 0.14, width * 0.34, height * 0.62);
+    ctx.strokeRect(width * 0.32, height * 0.14, width * 0.34, height * 0.62);
+    ctx.fillStyle = c2;
+    ctx.beginPath();
+    ctx.ellipse(width * 0.52, height * 0.8, width * 0.24, height * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (key === 'giant_tail') {
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.moveTo(width * 0.9, height * 0.45);
+    ctx.quadraticCurveTo(width * 0.45, height * 0.22, width * 0.1, height * 0.56);
+    ctx.quadraticCurveTo(width * 0.48, height * 0.5, width * 0.9, height * 0.68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (key === 'tree' || key === 'berry') {
     ctx.fillStyle = c3;
     ctx.fillRect(size * 0.43, size * 0.56, size * 0.14, size * 0.34);
     ctx.fillStyle = c1;

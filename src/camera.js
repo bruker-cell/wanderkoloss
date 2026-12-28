@@ -2,18 +2,18 @@ export class Camera {
   constructor() {
     this.x = 0;
     this.y = 0;
-    this.zoom = 1.0;
+    this.zoom = 1.05;
     this.targetX = 0;
     this.targetY = 0;
-    this.targetZoom = 1.0;
-    this.minZoom = 0.36;
+    this.targetZoom = 1.05;
+    this.minZoom = 0.42;
     this.maxZoom = 1.85;
   }
 
   reset(isPortrait = false) {
-    this.targetX = isPortrait ? -18 : 0;
-    this.targetY = isPortrait ? -55 : 10;
-    this.targetZoom = isPortrait ? 0.48 : 0.86;
+    this.targetX = isPortrait ? -10 : 0;
+    this.targetY = isPortrait ? -18 : 0;
+    this.targetZoom = isPortrait ? 0.62 : 1.05;
   }
 
   zoomBy(factor) {

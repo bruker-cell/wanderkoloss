@@ -13,6 +13,13 @@ import { createWorldMap, getMapNode, getCurrentGiantMapPos } from './worldmap.js
 
 export const SAVE_KEY = 'wanderkoloss_save_v2';
 
+export const WEATHER_TYPES = {
+  clear: { type: 'clear', label: 'Klar', icon: '☀️', desc: 'Ruhiges Reisewetter.' },
+  rain: { type: 'rain', label: 'Regen', icon: '🌧️', desc: 'Regenwasser füllt Vorräte & beschleunigt Felder.' },
+  heatwave: { type: 'heatwave', label: 'Hitzewelle', icon: '🔥', desc: 'Trockene Luft: weniger Feuchte, mehr Durst beim Koloss.' },
+  pollen_storm: { type: 'pollen_storm', label: 'Sporensturm', icon: '🟣', desc: 'Violetter Nebel: mehr Giftsporen auf dem Rücken!' },
+};
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
@@ -95,14 +102,25 @@ export function createInitialState() {
   }
 
   const villagers = [];
+  const starterCarry = ['wood', 'berries', 'water'];
   for (let i = 0; i < 8; i++) {
-    villagers.push(createVillager(13 + (i % 4) * 0.7, 7 + Math.floor(i / 4) * 0.8));
+    const v = createVillager(13 + (i % 4) * 0.7, 7 + Math.floor(i / 4) * 0.8);
+    if (i < starterCarry.length) {
+      v.carrying = starterCarry[i];
+      v.tx = 13 + ((i + 2) % 3);
+      v.ty = 8;
+      v.wait = 0;
+    }
+    villagers.push(v);
   }
 
   return {
     day: 1,
     timeOfDay: 0.26,
     biome: 'grassland',
+    weather: { type: 'clear', label: WEATHER_TYPES.clear.label, timer: 34 },
+    rainTick: 0,
+    eventTimer: 48,
     distance: 0,
     speed: 1,
     status: 'playing', // 'playing' | 'won' | 'lost'
@@ -167,6 +185,20 @@ export function createVillager(x, y) {
     wait: Math.random() * 1.2,
     bob: Math.random() * Math.PI * 2,
   };
+}
+
+export function getJourneyProgress(state) {
+  const wm = state?.worldMap;
+  if (!wm || !Array.isArray(wm.nodes) || wm.nodes.length === 0) return 0;
+  let maxCol = 1;
+  for (const n of wm.nodes) {
+    if ((n.col || 0) > maxCol) maxCol = n.col;
+  }
+  const cur = getMapNode(wm, wm.currentNodeId);
+  if (!cur) return 0;
+  if (cur.isSanctuary || (cur.col || 0) >= maxCol) return 1;
+  const seg = wm.targetNodeId ? clamp(wm.segmentProgress || 0, 0, 1) : 0;
+  return clamp(((cur.col || 0) + seg) / maxCol, 0, 1);
 }
 
 export function getTile(state, c, r) {
@@ -596,6 +628,36 @@ export function launchScoutExpedition(state, nodeId, poiId) {
   return true;
 }
 
+function pickNextWeather(biomeId, currentType) {
+  let pool;
+  if (biomeId === 'desert') {
+    pool = ['clear', 'heatwave', 'heatwave', 'pollen_storm'];
+  } else if (biomeId === 'jungle' || biomeId === 'ruins') {
+    pool = ['clear', 'rain', 'pollen_storm', 'pollen_storm'];
+  } else if (biomeId === 'mountains') {
+    pool = ['clear', 'clear', 'rain', 'pollen_storm'];
+  } else {
+    pool = ['clear', 'rain', 'rain', 'heatwave', 'pollen_storm'];
+  }
+  const filtered = pool.filter((w) => w !== currentType);
+  const pick = filtered[Math.floor(Math.random() * filtered.length)] || 'clear';
+  return WEATHER_TYPES[pick] || WEATHER_TYPES.clear;
+}
+
+function getTileCarryResource(tile) {
+  if (!tile) return null;
+  if (tile.feature === 'tree') return 'wood';
+  if (tile.feature === 'rock') return 'stone';
+  if (tile.feature === 'berry') return 'berries';
+  const bid = tile.building?.built ? tile.building.id : null;
+  if (!bid) return null;
+  if (bid === 'airwell' || bid === 'water_tank') return 'water';
+  if (bid === 'berry_gatherer' || bid === 'farm' || bid === 'kitchen') return 'berries';
+  if (bid === 'lumberjack' || bid === 'sawmill') return 'wood';
+  if (bid === 'quarry' || bid === 'stonecutter') return 'stone';
+  return null;
+}
+
 export function stepSimulation(state, dt) {
   if (state.status !== 'playing') return;
 
@@ -619,6 +681,52 @@ export function stepSimulation(state, dt) {
   const g = state.giant;
 
   if (g.petCooldown > 0) g.petCooldown = Math.max(0, g.petCooldown - simDt);
+
+  // 0. Dynamic Weather & World Events
+  if (!state.weather) {
+    state.weather = { type: 'clear', label: WEATHER_TYPES.clear.label, timer: 34 };
+  }
+  state.weather.timer = (state.weather.timer ?? 30) - simDt;
+  if (state.weather.timer <= 0) {
+    const nextW = pickNextWeather(state.biome, state.weather.type);
+    state.weather = {
+      type: nextW.type,
+      label: nextW.label,
+      timer: 26 + Math.random() * 16,
+    };
+    if (nextW.type === 'rain') {
+      pushToast(state, `${nextW.icon} Regen setzt ein! Mehr Wasser & schnelleres Wachstum.`, 'good');
+    } else if (nextW.type === 'heatwave') {
+      pushToast(state, `${nextW.icon} Hitzewelle! Trockene Luft belastet Brunnen & Koloss.`, 'warn');
+    } else if (nextW.type === 'pollen_storm') {
+      pushToast(state, `${nextW.icon} Sporensturm! Violetter Nebel bringt Giftsporen.`, 'bad');
+    } else {
+      pushToast(state, `${nextW.icon} Das Wetter klart auf.`, 'info');
+    }
+  }
+
+  const weatherType = state.weather.type || 'clear';
+  if (weatherType === 'rain') {
+    state.rainTick = (state.rainTick || 0) + simDt;
+    if (state.rainTick >= 6.5) {
+      state.rainTick = 0;
+      state.resources.water = (state.resources.water || 0) + 1;
+    }
+  } else {
+    state.rainTick = 0;
+  }
+
+  // Occasional 'travelers' world event welcoming a new villager if housing allows
+  state.eventTimer = (state.eventTimer ?? 48) - simDt;
+  if (state.eventTimer <= 0) {
+    state.eventTimer = 50 + Math.random() * 25;
+    if (state.villagers.length < getHousingCap(state)) {
+      const newcomer = createVillager(14 + (Math.random() - 0.5) * 1.2, 8 + (Math.random() - 0.5) * 1.2);
+      state.villagers.push(newcomer);
+      addFloater(state, 14, 8, '+1 Reisender', '#9be58b');
+      pushToast(state, 'Reisende erreichen den Koloss und schließen sich an! (+1 Bewohner)', 'good');
+    }
+  }
 
   // 1. Day & Time
   state.timeOfDay += simDt / DAY_DURATION_SEC;
@@ -690,15 +798,16 @@ export function stepSimulation(state, dt) {
   }
 
   // 3. Giant Vitals & Symbiosis/Parasite consequences
+  const weatherDrainMult = weatherType === 'heatwave' ? 1.22 : 1.0;
   const isLying = g.state === 'sleeping' || g.state === 'lying';
   if (isLying) {
     g.fatigue = clamp(g.fatigue + simDt * 3.6, 0, 100);
     g.hp = clamp(g.hp + simDt * 0.45, 0, 100);
-    g.hunger = clamp(g.hunger - simDt * 0.18, 0, 100);
+    g.hunger = clamp(g.hunger - simDt * 0.18 * weatherDrainMult, 0, 100);
   } else {
-    const fDrain = (g.state === 'sprinting' ? 1.35 : 0.34) * biome.giantDrain;
+    const fDrain = (g.state === 'sprinting' ? 1.35 : 0.34) * biome.giantDrain * weatherDrainMult;
     g.fatigue = clamp(g.fatigue - simDt * fDrain, 0, 100);
-    g.hunger = clamp(g.hunger - simDt * 0.36 * biome.giantDrain, 0, 100);
+    g.hunger = clamp(g.hunger - simDt * 0.36 * biome.giantDrain * weatherDrainMult, 0, 100);
   }
 
   if (g.fatigue <= 2 && !isLying) {
@@ -708,7 +817,8 @@ export function stepSimulation(state, dt) {
   }
 
   // Ambient biome toxicity (lying down in poison is dangerous!)
-  const envTox = isLying ? biome.lyingTox : biome.standingTox;
+  const stormTox = weatherType === 'pollen_storm' ? 0.45 : 0;
+  const envTox = (isLying ? biome.lyingTox : biome.standingTox) + stormTox;
   const sporeTiles = state.tiles.filter((t) => t.feature === 'spore');
   if (envTox > 0 || sporeTiles.length > 0) {
     g.poison = clamp(g.poison + simDt * (envTox * 0.14 + sporeTiles.length * 0.12), 0, 100);
@@ -755,7 +865,18 @@ export function stepSimulation(state, dt) {
 
   // 5. Building Production & Farms
   const tempOrder = { cold: 0, mild: 1, hot: 2 };
-  const curTempIdx = tempOrder[biome.temp] ?? 1;
+  const curTempIdx = clamp(
+    (tempOrder[biome.temp] ?? 1) + (weatherType === 'heatwave' ? 1 : 0),
+    0,
+    2
+  );
+  const weatherFarmMult = weatherType === 'rain' ? 1.35 : weatherType === 'heatwave' ? 0.85 : 1.0;
+  const effectiveHumidity =
+    weatherType === 'rain'
+      ? biome.humidityMult + 0.35
+      : weatherType === 'heatwave'
+        ? biome.humidityMult * 0.55
+        : biome.humidityMult;
 
   for (const tile of state.tiles) {
     const b = tile.building;
@@ -773,13 +894,14 @@ export function stepSimulation(state, dt) {
       const maxT = tempOrder[crop.maxTemp] ?? 2;
       const tempOk = curTempIdx >= minT && curTempIdx <= maxT;
       const soilBonus = tile.soil === crop.soil ? 1.2 : 0.85;
-      const waterOk = crop.waterNeed === 0 || (state.resources.water || 0) >= crop.waterNeed;
-      const growMult = (tempOk ? 1.0 : 0.25) * soilBonus * (waterOk ? 1.0 : 0.35);
+      const waterOk =
+        crop.waterNeed === 0 || weatherType === 'rain' || (state.resources.water || 0) >= crop.waterNeed;
+      const growMult = (tempOk ? 1.0 : 0.25) * soilBonus * (waterOk ? 1.0 : 0.35) * weatherFarmMult;
 
       b.prodTimer += simDt * workerMult * growMult;
       if (b.prodTimer >= crop.growSec) {
         b.prodTimer = 0;
-        if (crop.waterNeed > 0) {
+        if (crop.waterNeed > 0 && weatherType !== 'rain') {
           state.resources.water = Math.max(0, (state.resources.water || 0) - crop.waterNeed);
         }
         state.resources[crop.yieldRes] = (state.resources[crop.yieldRes] || 0) + crop.yieldAmt;
@@ -838,7 +960,7 @@ export function stepSimulation(state, dt) {
       for (const [res, amt] of Object.entries(def.outputs)) {
         let gain = amt;
         if (def.humidityScaled) {
-          gain = Math.max(0, Math.round(amt * biome.humidityMult));
+          gain = Math.max(0, Math.round(amt * effectiveHumidity));
         }
         if (gain > 0) {
           state.resources[res] = (state.resources[res] || 0) + gain;
@@ -909,7 +1031,8 @@ export function stepSimulation(state, dt) {
   state.sporeTimer += simDt;
   if (state.sporeTimer >= 6.5) {
     state.sporeTimer = 0;
-    if (Math.random() < biome.sporeChance) {
+    const sporeChance = biome.sporeChance + (weatherType === 'pollen_storm' ? 0.3 : 0);
+    if (Math.random() < sporeChance) {
       const spots = state.tiles.filter((t) => !t.blocked && !t.building && !t.feature);
       if (spots.length > 0) {
         const pick = spots[Math.floor(Math.random() * spots.length)];
@@ -993,9 +1116,14 @@ export function stepSimulation(state, dt) {
     state.happiness = Math.round(state.happiness * 0.7 + targetHappy * 0.3);
   }
 
-  // 10. Villager Movement (faster on roads!)
+  // 10. Villager Movement & Resource Hauling (faster on roads!)
   const sites = state.tiles.filter((t) => t.building && !t.building.built);
   const activeBlds = state.tiles.filter((t) => t.building && t.building.built);
+  const sourceTiles = state.tiles.filter((t) => !t.blocked && getTileCarryResource(t) !== null);
+  const dropoffBlds = activeBlds.filter((t) => {
+    const id = t.building.id;
+    return id === 'tent' || id === 'hut' || id === 'kitchen' || id === 'research' || id === 'sawmill' || id === 'stonecutter';
+  });
 
   for (const v of state.villagers) {
     v.bob += simDt * 7.5;
@@ -1005,21 +1133,47 @@ export function stepSimulation(state, dt) {
     if (dist < 0.1) {
       v.wait -= simDt;
       if (v.wait <= 0) {
-        // Prioritize construction sites, then buildings, then open tiles
+        const hereTile = getTile(state, Math.round(v.x), Math.round(v.y));
         let target = null;
-        if (sites.length > 0 && Math.random() < 0.65) {
-          target = sites[Math.floor(Math.random() * sites.length)];
-        } else if (activeBlds.length > 0 && Math.random() < 0.7) {
-          target = activeBlds[Math.floor(Math.random() * activeBlds.length)];
+
+        if (v.carrying) {
+          // Delivered resource! Drop off and head to a new source or task.
+          v.carrying = null;
+          if (sourceTiles.length > 0 && Math.random() < 0.72) {
+            target = sourceTiles[Math.floor(Math.random() * sourceTiles.length)];
+          } else if (activeBlds.length > 0) {
+            target = activeBlds[Math.floor(Math.random() * activeBlds.length)];
+          }
         } else {
-          const walk = state.tiles.filter((t) => !t.blocked);
-          target = walk[Math.floor(Math.random() * walk.length)];
+          // Empty-handed: pick up from current source tile or fetch materials for construction
+          const localRes = getTileCarryResource(hereTile);
+          if (localRes) {
+            v.carrying = localRes;
+            if (sites.length > 0 && (localRes === 'wood' || localRes === 'stone') && Math.random() < 0.75) {
+              target = sites[Math.floor(Math.random() * sites.length)];
+            } else if (dropoffBlds.length > 0) {
+              target = dropoffBlds[Math.floor(Math.random() * dropoffBlds.length)];
+            } else if (activeBlds.length > 0) {
+              target = activeBlds[Math.floor(Math.random() * activeBlds.length)];
+            }
+          } else if (sites.length > 0 && Math.random() < 0.7) {
+            v.carrying = Math.random() < 0.55 ? 'wood' : 'stone';
+            target = sites[Math.floor(Math.random() * sites.length)];
+          } else if (sourceTiles.length > 0 && Math.random() < 0.6) {
+            target = sourceTiles[Math.floor(Math.random() * sourceTiles.length)];
+          } else if (activeBlds.length > 0 && Math.random() < 0.7) {
+            target = activeBlds[Math.floor(Math.random() * activeBlds.length)];
+          } else {
+            const walk = state.tiles.filter((t) => !t.blocked);
+            target = walk[Math.floor(Math.random() * walk.length)];
+          }
         }
+
         if (target) {
           v.tx = target.c + (Math.random() - 0.5) * 0.45;
           v.ty = target.r + (Math.random() - 0.5) * 0.45;
         }
-        v.wait = 0.7 + Math.random() * 1.8;
+        v.wait = 0.6 + Math.random() * 1.4;
       }
     } else {
       const curTile = getTile(state, Math.round(v.x), Math.round(v.y));
@@ -1058,6 +1212,17 @@ export function loadGame() {
     if (!parsed || !Array.isArray(parsed.tiles) || !parsed.worldMap) return null;
     parsed.floaters = [];
     parsed.toasts = [];
+    if (!parsed.weather) {
+      parsed.weather = { type: 'clear', label: WEATHER_TYPES.clear.label, timer: 34 };
+    }
+    if (typeof parsed.rainTick !== 'number') parsed.rainTick = 0;
+    if (typeof parsed.eventTimer !== 'number') parsed.eventTimer = 48;
+    if (Array.isArray(parsed.villagers)) {
+      for (const v of parsed.villagers) {
+        if (typeof v.carrying === 'undefined') v.carrying = null;
+        if (typeof v.speed !== 'number') v.speed = 1.6;
+      }
+    }
     return parsed;
   } catch {
     return null;

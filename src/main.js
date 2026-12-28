@@ -29,6 +29,8 @@ import {
   saveGame,
   loadGame,
   pushToast,
+  WEATHER_TYPES,
+  getJourneyProgress,
 } from './sim.js';
 import { Camera } from './camera.js';
 import { Renderer3D } from './render3d.js';
@@ -55,6 +57,12 @@ const happyBadge = document.getElementById('happy-badge');
 const dayBadge = document.getElementById('day-badge');
 const biomeBadge = document.getElementById('biome-badge');
 const climateBadge = document.getElementById('climate-badge');
+const weatherBadge = document.getElementById('weather-badge');
+const journeyBar = document.getElementById('journey-bar');
+const journeyFill = document.getElementById('journey-fill');
+const journeyLabel = document.getElementById('journey-label');
+const giantPanel = document.getElementById('giant-panel');
+const btnGiantToggle = document.getElementById('btn-giant-toggle');
 const giantStateBadge = document.getElementById('giant-state-badge');
 const trustLabel = document.getElementById('trust-label');
 const expeditionList = document.getElementById('expedition-list');
@@ -293,6 +301,15 @@ document.getElementById('btn-zoom-reset').addEventListener('click', () =>
   camera.reset(window.innerHeight > window.innerWidth)
 );
 
+if (btnGiantToggle && giantPanel) {
+  btnGiantToggle.addEventListener('click', () => {
+    const collapsed = giantPanel.classList.toggle('collapsed');
+    btnGiantToggle.setAttribute('aria-expanded', String(!collapsed));
+    btnGiantToggle.textContent = collapsed ? '▸' : '▾';
+    sfx.play('click');
+  });
+}
+
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
   if (!started) return;
@@ -508,6 +525,21 @@ function syncHud() {
   biomeBadge.innerHTML = `${renderIcon(state.biome) || b.icon}<span>${b.name}</span>`;
   biomeBadge.title = b.desc;
   climateBadge.textContent = `${b.tempLabel} • Feuchte ${Math.round(b.humidityMult * 100)}%`;
+
+  if (weatherBadge) {
+    const wType = state.weather?.type || 'clear';
+    const wMeta = WEATHER_TYPES[wType] || WEATHER_TYPES.clear;
+    weatherBadge.dataset.weather = wType;
+    weatherBadge.textContent = `${wMeta.icon} ${state.weather?.label || wMeta.label}`;
+    weatherBadge.title = wMeta.desc;
+  }
+
+  if (journeyBar && journeyFill && journeyLabel) {
+    const pct = Math.round(Math.max(0, Math.min(1, getJourneyProgress(state))) * 100);
+    journeyFill.style.width = `${pct}%`;
+    journeyBar.setAttribute('aria-valuenow', String(pct));
+    journeyLabel.textContent = `Zuflucht ${pct}%`;
+  }
 
   // Giant status
   const g = state.giant;
