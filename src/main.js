@@ -31,15 +31,18 @@ import {
   pushToast,
 } from './sim.js';
 import { Camera } from './camera.js';
-import { Renderer } from './render.js';
+import { Renderer3D } from './render3d.js';
 import { MapRenderer } from './map-render.js';
 import { sfx } from './audio.js';
+import { renderIcon } from './icons.js';
 
 const gameCanvas = document.getElementById('game-canvas');
 const mapCanvas = document.getElementById('map-canvas');
 const camera = new Camera();
-const renderer = new Renderer(gameCanvas, camera);
+const renderer = new Renderer3D(gameCanvas, camera);
 const mapRenderer = new MapRenderer(mapCanvas);
+
+window.__WANDERKOLOSS_STATS__ = () => renderer.getRenderStats();
 
 let state = createInitialState();
 let started = false;
@@ -147,8 +150,8 @@ function renderBuildButtons() {
 
   if (activeCat === 'tools') {
     const tools = [
-      { id: 'inspect', icon: '🖐️', name: 'Auswahl/Ernte', cost: 'Klick' },
-      { id: 'harvest', icon: '🪓', name: 'Abbau/Abriss', cost: '50% Rück' },
+      { id: 'inspect', icon: renderIcon('inspect') || '🖐️', name: 'Auswahl/Ernte', cost: 'Klick' },
+      { id: 'harvest', icon: renderIcon('harvest') || '🪓', name: 'Abbau/Abriss', cost: '50% Rück' },
     ];
     for (const t of tools) {
       const btn = document.createElement('button');
@@ -164,13 +167,13 @@ function renderBuildButtons() {
     if (b.cat !== activeCat) continue;
     const unlocked = hasTech(state, b.tech);
     const costStr = Object.entries(b.cost || {})
-      .map(([k, v]) => `${RESOURCES[k]?.icon || ''}${v}`)
+      .map(([k, v]) => `<span class="cost-item">${renderIcon(k, 'cost-icon') || RESOURCES[k]?.icon || ''}${v}</span>`)
       .join(' ');
     const btn = document.createElement('button');
     btn.className = `build-btn ${state.selectedTool === b.id ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
     btn.title = unlocked ? b.desc : `Forschung nötig: ${b.name}`;
     btn.innerHTML = `
-      <span class="b-icon">${unlocked ? b.icon : '🔒'}</span>
+      <span class="b-icon">${unlocked ? b.icon : renderIcon('lock') || '🔒'}</span>
       <span>${b.name}</span>
       <span class="b-cost">${unlocked ? costStr : 'Forschung'}</span>
     `;
@@ -221,12 +224,13 @@ function openResearchModal() {
 
 function renderResearchModal() {
   const active = state.activeResearch;
+  const kIcon = renderIcon('knowledge') || '📜';
   if (active) {
     const t = RESEARCH.find((r) => r.id === active.id);
     const pct = Math.round((active.progress / active.total) * 100);
-    researchStatus.textContent = `Aktiv: ${t?.icon || ''} ${t?.name || ''} (${pct}%) – Wissen verfügbar: 📜 ${Math.floor(state.resources.knowledge || 0)}`;
+    researchStatus.innerHTML = `Aktiv: ${t?.icon || ''} ${t?.name || ''} (${pct}%) – Wissen verfügbar: ${kIcon} ${Math.floor(state.resources.knowledge || 0)}`;
   } else {
-    researchStatus.textContent = `Wissen verfügbar: 📜 ${Math.floor(state.resources.knowledge || 0)} – Wähle eine Technologie (benötigt Arbeiter in der Forschungsstation).`;
+    researchStatus.innerHTML = `Wissen verfügbar: ${kIcon} ${Math.floor(state.resources.knowledge || 0)} – Wähle eine Technologie (benötigt Arbeiter in der Forschungsstation).`;
   }
 
   researchGrid.innerHTML = '';
@@ -238,14 +242,14 @@ function renderResearchModal() {
     card.innerHTML = `
       <div class="tech-head">
         <span>${tech.icon} ${tech.name}</span>
-        <span>${done ? '✅' : `📜 ${tech.cost}`}</span>
+        <span>${done ? renderIcon('check') || '✅' : `${kIcon} ${tech.cost}`}</span>
       </div>
       <div class="tech-desc">${tech.desc}</div>
     `;
     if (!done && !isAct) {
       const btn = document.createElement('button');
       btn.className = 'secondary-btn';
-      btn.textContent = `Erforschen (📜 ${tech.cost})`;
+      btn.innerHTML = `Erforschen (${kIcon} ${tech.cost})`;
       btn.addEventListener('click', () => {
         if (startResearch(state, tech.id)) {
           sfx.play('research');
@@ -273,9 +277,10 @@ btnPause.addEventListener('click', () => setSpeed(0));
 btn1x.addEventListener('click', () => setSpeed(1));
 btn2x.addEventListener('click', () => setSpeed(2));
 
+btnMute.innerHTML = renderIcon('soundOn') || '🔊';
 btnMute.addEventListener('click', () => {
   sfx.muted = !sfx.muted;
-  btnMute.textContent = sfx.muted ? '🔇' : '🔊';
+  btnMute.innerHTML = renderIcon(sfx.muted ? 'soundOff' : 'soundOn') || (sfx.muted ? '🔇' : '🔊');
 });
 
 btnSave.addEventListener('click', () => {
@@ -489,17 +494,18 @@ function syncInspector() {
 function syncHud() {
   resBar.innerHTML = HUD_RESOURCES.map(
     (k) =>
-      `<span class="res-chip" title="${RESOURCES[k].label}">${RESOURCES[k].icon} ${Math.floor(state.resources[k] || 0)}</span>`
+      `<span class="res-chip" title="${RESOURCES[k].label}">${renderIcon(k) || RESOURCES[k].icon}<span>${Math.floor(state.resources[k] || 0)}</span></span>`
   ).join('');
 
   const sick = state.villagers.filter((v) => v.sick).length;
   const free = getFreeWorkers(state);
-  popBadge.textContent = `👥 ${state.villagers.length}/${getHousingCap(state)} (Frei:${free}${sick ? ` 🤒${sick}` : ''})`;
-  happyBadge.textContent = `${state.happiness >= 65 ? '😊' : state.happiness >= 40 ? '😐' : '😟'} ${state.happiness}%`;
-  dayBadge.textContent = state.endless ? `Tag ${state.day}` : `Tag ${state.day}/${TARGET_DAYS}`;
+  popBadge.innerHTML = `${renderIcon('villagers') || '👥'}<span>${state.villagers.length}/${getHousingCap(state)} (Frei:${free}${sick ? ` 🤒${sick}` : ''})</span>`;
+  const happyKey = state.happiness >= 65 ? 'happiness' : state.happiness >= 40 ? 'happinessMid' : 'happinessLow';
+  happyBadge.innerHTML = `${renderIcon(happyKey) || '😊'}<span>${state.happiness}%</span>`;
+  dayBadge.innerHTML = `${renderIcon('day') || ''}<span>${state.endless ? `Tag ${state.day}` : `Tag ${state.day}/${TARGET_DAYS}`}</span>`;
 
   const b = BIOMES[state.biome] || BIOMES.grassland;
-  biomeBadge.textContent = `${b.icon} ${b.name}`;
+  biomeBadge.innerHTML = `${renderIcon(state.biome) || b.icon}<span>${b.name}</span>`;
   biomeBadge.title = b.desc;
   climateBadge.textContent = `${b.tempLabel} • Feuchte ${Math.round(b.humidityMult * 100)}%`;
 
@@ -566,6 +572,7 @@ function syncHud() {
 
 renderCategoryTabs();
 renderBuildButtons();
+syncViewOverlays();
 
 let lastTime = performance.now();
 let hudTimer = 0;

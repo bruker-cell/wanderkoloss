@@ -15,54 +15,133 @@
     <header id="top-hud">
       <div class="hud-group resources" id="res-bar"></div>
       <div class="hud-group status-pill">
-        <span id="pop-badge" title="Bewohner / Wohnraum (Freie Arbeiter)">👥 8/8</span>
-        <span id="happy-badge" title="Dorf-Zufriedenheit">😊 72%</span>
-        <span id="day-badge">Tag 1/25</span>
-        <span id="biome-badge">🌾 Grasland</span>
+        <span id="pop-badge" class="status-chip" title="Bewohner / Wohnraum (Freie Arbeiter)">8/8</span>
+        <span class="hud-sep" aria-hidden="true"></span>
+        <span id="happy-badge" class="status-chip" title="Dorf-Zufriedenheit">72%</span>
+        <span class="hud-sep" aria-hidden="true"></span>
+        <span id="day-badge" class="status-chip">Tag 1/25</span>
+        <span class="hud-sep" aria-hidden="true"></span>
+        <span id="biome-badge" class="status-chip">Grasland</span>
         <span id="climate-badge">Mild • Normal</span>
       </div>
       <div class="hud-group controls">
-        <button id="btn-map" class="icon-btn accent-outline" title="Weltkarte (M)">🗺️ Karte</button>
-        <button id="btn-research" class="icon-btn accent-outline" title="Forschung (T)">🔬 Forschung</button>
-        <button id="btn-pause" class="icon-btn" title="Pause">⏸</button>
+        <button id="btn-map" class="icon-btn accent-outline" title="Weltkarte (M)">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 6.2L9 4.2l6 2 5.5-2v13.6L15 19.8l-6-2-5.5 2V6.2Z" fill="#ead5aa" stroke="#2b2016" stroke-width="1.6"/>
+            <path d="M9 4.2v13.6M15 6.2v13.6" stroke="#9e7f4e" stroke-width="1.3"/>
+            <path d="M6.2 13.5c2-1.5 4.2-.8 5.8-2.8 1.1-1.4 3.2-1.5 5.2-.7" stroke="#b84b3c" stroke-width="1.4" stroke-dasharray="2 2"/>
+            <circle cx="17.2" cy="10" r="1.4" fill="#b84b3c"/>
+          </svg>
+          <span>Karte</span>
+        </button>
+        <button id="btn-research" class="icon-btn accent-outline" title="Forschung (T)">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 4h6M10.2 4v4.5L5.8 16.5A2.5 2.5 0 0 0 8 20h8a2.5 2.5 0 0 0 2.2-3.5l-4.4-8V4" fill="#dfeedc" stroke="#2b2016" stroke-width="1.6"/>
+            <path d="M7.6 14h8.8l1.2 2.2A1.8 1.8 0 0 1 16 19H8a1.8 1.8 0 0 1-1.6-2.8L7.6 14Z" fill="#6cb5d4"/>
+          </svg>
+          <span>Forschung</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" title="Pause (Leertaste)">⏸</button>
         <button id="btn-1x" class="icon-btn active" title="1× Tempo">1×</button>
         <button id="btn-2x" class="icon-btn" title="2× Tempo">2×</button>
         <button id="btn-mute" class="icon-btn" title="Ton an/aus">🔊</button>
-        <button id="btn-save" class="icon-btn" title="Speichern">💾</button>
+        <button id="btn-save" class="icon-btn" title="Speichern">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 4.5h11.5L19.5 7.5V19a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1Z" fill="#c99c4e" stroke="#2b2016" stroke-width="1.5"/>
+            <rect x="7.5" y="4.5" width="7" height="5" fill="#efe2c6" stroke="#2b2016" stroke-width="1.3"/>
+            <rect x="7.5" y="13" width="9" height="6.5" rx="0.8" fill="#efe2c6" stroke="#2b2016" stroke-width="1.3"/>
+          </svg>
+        </button>
       </div>
     </header>
 
     <!-- Zoom Controls (Bottom-Left) -->
-    <div id="zoom-controls">
-      <button id="btn-zoom-in" class="icon-btn" title="Hineinzoomen">＋</button>
-      <button id="btn-zoom-out" class="icon-btn" title="Herauszoomen">－</button>
-      <button id="btn-zoom-reset" class="icon-btn" title="Kamera zentrieren">⊙</button>
+    <div id="zoom-controls" aria-label="Kamera-Steuerung">
+      <button id="btn-zoom-in" class="icon-btn zoom-btn" title="Hineinzoomen">＋</button>
+      <button id="btn-zoom-out" class="icon-btn zoom-btn" title="Herauszoomen">－</button>
+      <button id="btn-zoom-reset" class="icon-btn zoom-btn" title="Kamera zentrieren">⊙</button>
     </div>
 
     <!-- Giant Symbiosis Panel (Right) -->
     <aside id="giant-panel">
       <div class="panel-title">
-        <span>🦕 Wanderkoloss</span>
+        <span class="panel-heading">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 17.5c.8-4.5 3.6-8 8.2-8 2.6 0 4.5 1 5.8 2.5 1.5-.3 2.7.5 2.7 1.8 0 1.4-1.2 2.2-2.8 2.2h-1.2v2.5h-2.5V16h-4.5v2.5H7.2V16.8L4 17.5Z" fill="#7c9c6b" stroke="#2b2016" stroke-width="1.5"/>
+            <path d="M16.5 10.8c.5-2 1.8-3.3 3.3-3.5-.3 1.6-.9 2.9-2 3.8" fill="#d9bc82" stroke="#2b2016" stroke-width="1.4"/>
+            <circle cx="18.2" cy="13.2" r="0.9" fill="#2b2016"/>
+          </svg>
+          <span>Wanderkoloss</span>
+        </span>
         <span id="giant-state-badge" class="state-chip">Läuft</span>
       </div>
       <div class="trust-row">
-        <span>Vertrauen:</span>
+        <span>Vertrauen</span>
         <strong id="trust-label">Gehorcht</strong>
       </div>
       <div class="bars">
-        <div class="bar-row"><span>❤️ Leben</span><div class="bar"><div id="bar-hp" class="fill hp"></div></div></div>
-        <div class="bar-row"><span>🍄 Hunger</span><div class="bar"><div id="bar-hunger" class="fill hunger"></div></div></div>
-        <div class="bar-row"><span>💤 Ruhe</span><div class="bar"><div id="bar-fatigue" class="fill fatigue"></div></div></div>
-        <div class="bar-row"><span>☠️ Gift</span><div class="bar"><div id="bar-poison" class="fill poison"></div></div></div>
-        <div class="bar-row"><span>🤝 Band</span><div class="bar"><div id="bar-trust" class="fill trust"></div></div></div>
+        <div class="bar-row">
+          <span class="vital-label">
+            <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.6S4.2 14.8 4.2 9.2A4.4 4.4 0 0 1 12 6.6a4.4 4.4 0 0 1 7.8 2.6c0 5.6-7.8 10.4-7.8 10.4Z" fill="#d95954" stroke="#2b2016" stroke-width="1.6"/></svg>
+            Leben
+          </span>
+          <div class="bar"><div id="bar-hp" class="fill hp"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="vital-label">
+            <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 13.5V18c0 1 1.1 1.6 2.5 1.6s2.5-.6 2.5-1.6v-4.5" fill="#e6d3b3" stroke="#2b2016" stroke-width="1.5"/><path d="M4 13.8C4 8.4 7.6 4.8 12 4.8s8 3.6 8 9c-2.4.9-5.2 1.3-8 1.3s-5.6-.4-8-1.3Z" fill="#de9447" stroke="#2b2016" stroke-width="1.6"/></svg>
+            Hunger
+          </span>
+          <div class="bar"><div id="bar-hunger" class="fill hunger"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="vital-label">
+            <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.8 14.8A6.8 6.8 0 0 1 9.2 5.4a7.5 7.5 0 1 0 9.6 9.4 6.7 6.7 0 0 1-2 0Z" fill="#7ab8de" stroke="#2b2016" stroke-width="1.6"/></svg>
+            Ruhe
+          </span>
+          <div class="bar"><div id="bar-fatigue" class="fill fatigue"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="vital-label">
+            <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="#a25ec9" stroke="#2b2016" stroke-width="1.6"/><circle cx="12" cy="12" r="2" fill="#d9a8f5"/></svg>
+            Gift
+          </span>
+          <div class="bar"><div id="bar-poison" class="fill poison"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="vital-label">
+            <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.2S5 14.8 5 9.6A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7 2.4c0 5.2-7 9.6-7 9.6Z" fill="#69ba6e" stroke="#2b2016" stroke-width="1.6"/></svg>
+            Band
+          </span>
+          <div class="bar"><div id="bar-trust" class="fill trust"></div></div>
+        </div>
       </div>
+      <div class="panel-divider" aria-hidden="true"></div>
       <div class="cmd-grid">
-        <button class="cmd-btn" data-cmd="pet" title="Streichle den Giganten (+Vertrauen)">💚 Streicheln</button>
-        <button class="cmd-btn" data-cmd="feed" title="Futterwerfer (4 Giganten-Futter)">🎯 Füttern</button>
-        <button class="cmd-btn" data-cmd="heal" title="Onbu-Doktor (2 Gegengift)">💉 Heilen</button>
-        <button class="cmd-btn" data-cmd="walk" title="Hornbläser-Turm">🚶 Laufen</button>
-        <button class="cmd-btn" data-cmd="sleep" title="Hornbläser-Turm">💤 Schlafen</button>
-        <button class="cmd-btn" data-cmd="sprint" title="Hornbläser-Turm">⚡ Rennen</button>
+        <button class="cmd-btn" data-cmd="pet" title="Streichle den Giganten (+Vertrauen)">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.2S4.8 14.6 4.8 9.4A4.2 4.2 0 0 1 12 6.8a4.2 4.2 0 0 1 7.2 2.6c0 5.2-7.2 9.8-7.2 9.8Z" fill="#6cc276" stroke="#2b2016" stroke-width="1.6"/></svg>
+          <span>Streicheln</span>
+        </button>
+        <button class="cmd-btn" data-cmd="feed" title="Futterwerfer (4 Giganten-Futter)">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="#d99a4a" stroke="#2b2016" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#efe2c6" stroke="#2b2016" stroke-width="1.4"/><circle cx="12" cy="12" r="1.8" fill="#c94b3b"/></svg>
+          <span>Füttern</span>
+        </button>
+        <button class="cmd-btn" data-cmd="heal" title="Onbu-Doktor (2 Gegengift)">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" fill="#67b87e" stroke="#2b2016" stroke-width="1.6"/><path d="M12 7.5v9M7.5 12h9" stroke="#f6f0e2" stroke-width="2.4"/></svg>
+          <span>Heilen</span>
+        </button>
+        <button class="cmd-btn" data-cmd="walk" title="Hornbläser-Turm">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17l4.5-6 3.5 2.5L18.5 7M14.5 7h4v4" stroke="#e8c374" stroke-width="2.1"/></svg>
+          <span>Laufen</span>
+        </button>
+        <button class="cmd-btn" data-cmd="sleep" title="Hornbläser-Turm">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 15.2A6.5 6.5 0 0 1 9.5 5.6a7.2 7.2 0 1 0 9.2 9.4 6.2 6.2 0 0 1-2.2.2Z" fill="#7ab8de" stroke="#2b2016" stroke-width="1.6"/></svg>
+          <span>Schlafen</span>
+        </button>
+        <button class="cmd-btn" data-cmd="sprint" title="Hornbläser-Turm">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5L6.5 13h5.2l-1.2 7.5L17.5 11h-5.2l1.2-7.5Z" fill="#e8b84f" stroke="#2b2016" stroke-width="1.5"/></svg>
+          <span>Rennen</span>
+        </button>
       </div>
       <div id="expedition-list"></div>
     </aside>
@@ -71,14 +150,16 @@
     <aside id="inspector-panel" hidden>
       <div class="insp-head">
         <strong id="insp-title">Gebäude</strong>
-        <button id="insp-close" class="icon-btn">✕</button>
+        <button id="insp-close" class="icon-btn" title="Schließen">✕</button>
       </div>
       <div id="insp-desc" class="insp-desc"></div>
       <div id="insp-workers" class="insp-section" hidden>
-        <span>Arbeiter: <strong id="insp-worker-count">0/2</strong></span>
-        <div class="insp-btn-row">
-          <button id="btn-worker-minus" class="icon-btn">－</button>
-          <button id="btn-worker-plus" class="icon-btn">＋</button>
+        <div class="insp-row">
+          <span>Arbeiter: <strong id="insp-worker-count">0/2</strong></span>
+          <div class="insp-btn-row">
+            <button id="btn-worker-minus" class="icon-btn" title="Arbeiter abziehen">－</button>
+            <button id="btn-worker-plus" class="icon-btn" title="Arbeiter zuweisen">＋</button>
+          </div>
         </div>
       </div>
       <div id="insp-crops" class="insp-section" hidden>
@@ -86,8 +167,14 @@
         <div id="insp-crop-buttons" class="crop-grid"></div>
       </div>
       <div class="insp-actions">
-        <button id="btn-insp-repair" class="secondary-btn" hidden>🔧 Reparieren (3🪵)</button>
-        <button id="btn-insp-demolish" class="danger-btn">🪓 Abreißen</button>
+        <button id="btn-insp-repair" class="secondary-btn" hidden>
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L4.8 16.2a1.8 1.8 0 0 0 2.6 2.6l4.7-4.7a4 4 0 0 0 5.2-5.2l-2.3 2.3-2.6-2.6 2.3-2.3Z" fill="#c9c2b2" stroke="#2b2016" stroke-width="1.5"/></svg>
+          Reparieren (3 Holz)
+        </button>
+        <button id="btn-insp-demolish" class="danger-btn">
+          <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 19l9.5-9.5" stroke="#8a5a32" stroke-width="2.4"/><path d="M12.5 5.5l6 6-3 2.5-6-6 3-2.5Z" fill="#b8bec4" stroke="#2b2016" stroke-width="1.5"/></svg>
+          Abreißen
+        </button>
       </div>
     </aside>
 
@@ -103,19 +190,43 @@
       <div id="build-buttons"></div>
     </footer>
 
-    <!-- Start Overlay -->
+    <!-- Start Overlay (Storybook Parchment) -->
     <div id="start-modal" class="modal-backdrop">
-      <div class="modal-card wide">
-        <h1>🦕 Wanderkoloss</h1>
+      <div class="modal-card wide parchment-card">
+        <div class="parchment-header">
+          <div class="title-eyebrow">Chronik der Wandernden Welt</div>
+          <h1 class="story-title">
+            <svg viewBox="0 0 24 24" class="svg-icon title-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 17.5c.8-4.5 3.6-8 8.2-8 2.6 0 4.5 1 5.8 2.5 1.5-.3 2.7.5 2.7 1.8 0 1.4-1.2 2.2-2.8 2.2h-1.2v2.5h-2.5V16h-4.5v2.5H7.2V16.8L4 17.5Z" fill="#6f945d" stroke="#2b2016" stroke-width="1.5"/>
+              <path d="M16.5 10.8c.5-2 1.8-3.3 3.3-3.5-.3 1.6-.9 2.9-2 3.8" fill="#d9bc82" stroke="#2b2016" stroke-width="1.4"/>
+              <path d="M7.5 9.8c1-1.8 3.2-2.8 5.5-2.5 1.2.2 2.2.8 2.8 1.5" fill="#4f7c42" stroke="#2b2016" stroke-width="1.3"/>
+              <circle cx="18.2" cy="13.2" r="0.9" fill="#2b2016"/>
+            </svg>
+            <span>Wanderkoloss</span>
+          </h1>
+          <div class="ornament-rule" aria-hidden="true"><span>✦</span></div>
+        </div>
         <p class="lead">
           Inspiriert von <em>The Wandering Village</em>: Führe eine kleine Gemeinschaft auf dem Rücken eines
           lebenden Giganten durch eine vergiftete Welt bis zur <strong>Grünen Zuflucht</strong>.
         </p>
         <div class="feature-grid">
-          <div><strong>🏗️ Dorf & Arbeiter</strong><br />Weise Arbeiter zu, lege Straßen an, veredle Holz, Stein und Mahlzeiten.</div>
-          <div><strong>💚 Symbiose oder 🩸 Parasit</strong><br />Streichle, füttere & heile den Giganten – oder beute ihn rücksichtslos aus.</div>
-          <div><strong>🗺️ Weltkarte & Späher</strong><br />Steuere Weggabelungen per Hornbläser und schicke Spähtrupps zu Ruinen.</div>
-          <div><strong>🔬 Forschung & Klima</strong><br />Erforsche Kaktus-Anbau für die Wüste, Dekontaminatoren & Giganten-Medizin.</div>
+          <div class="feature-card">
+            <strong>Dorf &amp; Arbeiter</strong>
+            <p>Weise Arbeiter zu, lege Straßen an, veredle Holz, Stein und warme Mahlzeiten.</p>
+          </div>
+          <div class="feature-card">
+            <strong>Symbiose oder Parasit</strong>
+            <p>Streichle, füttere &amp; heile den Giganten – oder beute ihn rücksichtslos aus.</p>
+          </div>
+          <div class="feature-card">
+            <strong>Weltkarte &amp; Späher</strong>
+            <p>Steuere Weggabelungen per Hornbläser und schicke Spähtrupps zu Ruinen.</p>
+          </div>
+          <div class="feature-card">
+            <strong>Forschung &amp; Klima</strong>
+            <p>Erforsche Kaktus-Anbau für die Wüste, Dekontaminatoren &amp; Giganten-Medizin.</p>
+          </div>
         </div>
         <div class="modal-actions">
           <button id="btn-start-new" class="primary-btn">Neue Reise starten</button>
@@ -124,23 +235,32 @@
       </div>
     </div>
 
-    <!-- Research Tree Modal -->
+    <!-- Research Tree Modal (Storybook Parchment) -->
     <div id="research-modal" class="modal-backdrop" hidden>
-      <div class="modal-card wide">
+      <div class="modal-card wide parchment-card">
         <div class="modal-head">
-          <h2>🔬 Forschungsbaum</h2>
-          <button id="btn-close-research" class="icon-btn">✕</button>
+          <h2 class="story-heading">
+            <svg viewBox="0 0 24 24" class="svg-icon" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 4h6M10.2 4v4.5L5.8 16.5A2.5 2.5 0 0 0 8 20h8a2.5 2.5 0 0 0 2.2-3.5l-4.4-8V4" fill="#dfeedc" stroke="#2b2016" stroke-width="1.6"/>
+              <path d="M7.6 14h8.8l1.2 2.2A1.8 1.8 0 0 1 16 19H8a1.8 1.8 0 0 1-1.6-2.8L7.6 14Z" fill="#6cb5d4"/>
+            </svg>
+            <span>Forschungsbaum</span>
+          </h2>
+          <button id="btn-close-research" class="icon-btn parchment-close" title="Schließen">✕</button>
         </div>
         <div id="research-status" class="research-status"></div>
         <div id="research-grid" class="research-grid"></div>
       </div>
     </div>
 
-    <!-- End Modal -->
+    <!-- End Modal (Storybook Parchment) -->
     <div id="end-modal" class="modal-backdrop" hidden>
-      <div class="modal-card">
-        <h2 id="end-title">Reise beendet</h2>
-        <p id="end-desc"></p>
+      <div class="modal-card parchment-card">
+        <div class="parchment-header">
+          <h2 id="end-title" class="story-heading">Reise beendet</h2>
+          <div class="ornament-rule" aria-hidden="true"><span>✦</span></div>
+        </div>
+        <p id="end-desc" class="lead"></p>
         <div class="modal-actions">
           <button id="btn-endless" class="secondary-btn" hidden>Endlos weiterspielen</button>
           <button id="btn-restart" class="primary-btn">Neue Reise starten</button>
@@ -148,6 +268,7 @@
       </div>
     </div>
 
+    <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
     <script type="module" src="src/main.js"></script>
   </body>
 </html>
