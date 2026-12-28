@@ -26,9 +26,20 @@ export const SPRITE_KEYS = Object.freeze([
   'giant_body',
   'giant_dino_body',
   'giant_leg',
+  'giant_leg_upper',
+  'giant_leg_lower',
+  'giant_foot',
   'giant_tail',
   'bg_vista',
   'bg_ground',
+  'bg_mountains_far',
+  'bg_hills_mid',
+  'bg_cloud_1',
+  'bg_cloud_2',
+  'prop_pine',
+  'prop_boulder',
+  'prop_ruin',
+  'prop_grass',
 ]);
 
 export const SPRITE_DIMENSIONS = Object.freeze({
@@ -37,9 +48,16 @@ export const SPRITE_DIMENSIONS = Object.freeze({
   giant_body: [512, 256],
   giant_dino_body: [1024, 512],
   giant_leg: [256, 256],
+  giant_leg_upper: [256, 256],
+  giant_leg_lower: [256, 256],
+  giant_foot: [256, 256],
   giant_tail: [512, 256],
   bg_vista: [1024, 512],
   bg_ground: [512, 512],
+  bg_mountains_far: [1024, 512],
+  bg_hills_mid: [1024, 512],
+  bg_cloud_1: [512, 256],
+  bg_cloud_2: [512, 256],
 });
 
 export const BUILDING_SPRITE_MAP = Object.freeze({
@@ -104,9 +122,20 @@ const FALLBACK_PALETTE = {
   giant_body: ['#88964e', '#a3895a', '#64823d'],
   giant_dino_body: ['#939e52', '#b3955c', '#698a3f'],
   giant_leg: ['#8c9952', '#a89468', '#62803c'],
+  giant_leg_upper: ['#969c5a', '#b0a26c', '#6a8642'],
+  giant_leg_lower: ['#9a9660', '#b2a36e', '#6f7e48'],
+  giant_foot: ['#9c9460', '#e8dec2', '#6e6a46'],
   giant_tail: ['#8b9950', '#a68d5e', '#62803c'],
   bg_vista: ['#5fc0c8', '#fbe5b8', '#c87e5c'],
   bg_ground: ['#9bb86b', '#d9b56c', '#cf8d63'],
+  bg_mountains_far: ['#cf8656', '#d9ad6f', '#6b9491'],
+  bg_hills_mid: ['#85ab5c', '#c9a65d', '#61824a'],
+  bg_cloud_1: ['#fff8e6', '#d9e0e3', '#c8d6dc'],
+  bg_cloud_2: ['#fff6de', '#d5dde0', '#c0cfd6'],
+  prop_pine: ['#5c8c42', '#82ad52', '#6e4c2e'],
+  prop_boulder: ['#8f938a', '#7c9952', '#5f635c'],
+  prop_ruin: ['#b6b29f', '#7c9952', '#625646'],
+  prop_grass: ['#6c9c48', '#f2d988', '#4f7a38'],
 };
 
 function createFallbackCanvas(key) {
@@ -202,15 +231,44 @@ function createFallbackCanvas(key) {
     ctx.beginPath();
     ctx.ellipse(width * 0.5, height * 0.34, width * 0.28, height * 0.12, 0, 0, Math.PI * 2);
     ctx.fill();
-  } else if (key === 'giant_leg') {
+  } else if (key === 'giant_leg' || key === 'giant_leg_upper' || key === 'giant_leg_lower' || key === 'giant_foot') {
     ctx.fillStyle = c1;
-    ctx.fillRect(width * 0.32, height * 0.14, width * 0.34, height * 0.62);
-    ctx.strokeRect(width * 0.32, height * 0.14, width * 0.34, height * 0.62);
-    ctx.fillStyle = c2;
+    if (key === 'giant_foot') {
+      ctx.beginPath();
+      ctx.ellipse(width * 0.52, height * 0.58, width * 0.22, height * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (key === 'giant_leg_upper') {
+      ctx.fillRect(width * 0.34, height * 0.2, width * 0.32, height * 0.38);
+    } else if (key === 'giant_leg_lower') {
+      ctx.fillRect(width * 0.38, height * 0.24, width * 0.24, height * 0.42);
+    } else {
+      ctx.fillRect(width * 0.32, height * 0.14, width * 0.34, height * 0.62);
+      ctx.strokeRect(width * 0.32, height * 0.14, width * 0.34, height * 0.62);
+      ctx.fillStyle = c2;
+      ctx.beginPath();
+      ctx.ellipse(width * 0.52, height * 0.8, width * 0.24, height * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (key === 'bg_mountains_far' || key === 'bg_hills_mid') {
+    ctx.fillStyle = c1;
     ctx.beginPath();
-    ctx.ellipse(width * 0.52, height * 0.8, width * 0.24, height * 0.1, 0, 0, Math.PI * 2);
+    ctx.moveTo(0, height);
+    for (let x = 0; x <= width; x += 32) {
+      const y = height * 0.58 - Math.abs(Math.sin(x * 0.008)) * height * 0.26;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
     ctx.fill();
-    ctx.stroke();
+  } else if (key === 'bg_cloud_1' || key === 'bg_cloud_2') {
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.ellipse(width * 0.5, height * 0.58, width * 0.34, height * 0.24, 0, 0, Math.PI * 2);
+    ctx.ellipse(width * 0.36, height * 0.64, width * 0.2, height * 0.18, 0, 0, Math.PI * 2);
+    ctx.ellipse(width * 0.66, height * 0.64, width * 0.22, height * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
   } else if (key === 'giant_tail') {
     ctx.fillStyle = c1;
     ctx.beginPath();
@@ -220,7 +278,7 @@ function createFallbackCanvas(key) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else if (key === 'tree' || key === 'berry') {
+  } else if (key === 'tree' || key === 'berry' || key === 'prop_pine' || key === 'prop_grass') {
     ctx.fillStyle = c3;
     ctx.fillRect(size * 0.43, size * 0.56, size * 0.14, size * 0.34);
     ctx.fillStyle = c1;
@@ -232,7 +290,7 @@ function createFallbackCanvas(key) {
     ctx.beginPath();
     ctx.arc(size * 0.42, size * 0.34, size * 0.14, 0, Math.PI * 2);
     ctx.fill();
-  } else if (key === 'rock') {
+  } else if (key === 'rock' || key === 'prop_boulder' || key === 'prop_ruin') {
     ctx.fillStyle = c1;
     ctx.beginPath();
     ctx.moveTo(size * 0.16, size * 0.84);
@@ -312,6 +370,10 @@ export function loadSpritePack(THREE, basePath = './assets/sprites') {
     if (key === 'back_terrain' || key === 'bg_ground') {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 4;
+    } else if (key === 'bg_mountains_far' || key === 'bg_hills_mid') {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
       tex.anisotropy = 4;
     } else {
       tex.wrapS = THREE.ClampToEdgeWrapping;

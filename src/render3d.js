@@ -5,6 +5,7 @@ import {
   createToonGradient,
   BACK_BASE_Y,
   TILE_SIZE,
+  WORLD_UNITS_PER_DIST,
   getBackSurfaceOffset,
   tileToBackLocal,
   backLocalToTile,
@@ -17,6 +18,56 @@ function clamp(v, min, max) {
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+function getValleyGroundY(x, z) {
+  if (z >= -10) return -0.02;
+  const t = clamp((-10 - z) / 76, 0, 1);
+  return -0.02 + t * t * 3.8 + Math.sin(x * 0.08) * t * 0.9;
+}
+
+function seededRand(seed) {
+  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function createSunbeamTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const gX = ctx.createLinearGradient(0, 0, 128, 0);
+  gX.addColorStop(0.0, 'rgba(255, 248, 210, 0.0)');
+  gX.addColorStop(0.32, 'rgba(255, 248, 210, 0.72)');
+  gX.addColorStop(0.55, 'rgba(255, 244, 198, 1.0)');
+  gX.addColorStop(0.78, 'rgba(255, 248, 210, 0.52)');
+  gX.addColorStop(1.0, 'rgba(255, 248, 210, 0.0)');
+  ctx.fillStyle = gX;
+  ctx.fillRect(0, 0, 128, 256);
+
+  ctx.globalCompositeOperation = 'destination-in';
+  const gY = ctx.createLinearGradient(0, 0, 0, 256);
+  gY.addColorStop(0.0, 'rgba(0,0,0,0.0)');
+  gY.addColorStop(0.22, 'rgba(0,0,0,0.9)');
+  gY.addColorStop(0.75, 'rgba(0,0,0,0.55)');
+  gY.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+  ctx.fillStyle = gY;
+  ctx.fillRect(0, 0, 128, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createBirdGeometry() {
+  // Crisp graceful V-wing bird silhouette
+  const positions = new Float32Array([
+    0.0, 0.0, 0.0,  -0.7, 0.36, 0.0,  -0.25, 0.04, 0.0,
+    0.0, 0.0, 0.0,   0.25, 0.04, 0.0,  0.7, 0.36, 0.0,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  return geo;
 }
 
 /**
@@ -380,9 +431,9 @@ export class Renderer3D {
     this.webgl.toneMappingExposure = 1.07;
     this.webgl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    // 2. Scene, Warm Golden Atmospheric Fog (melts sunlit ground into bg_vista mountains) & Perspective Camera
+    // 2. Scene, Light Airy Atmospheric Haze & Perspective Camera
     this.scene = new THREE.Scene();
-    this.fog = new THREE.Fog('#efe2be', 72, 195);
+    this.fog = new THREE.Fog('#e6e2c8', 68, 175);
     this.scene.fog = this.fog;
 
     this.cam3d = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 500);
@@ -413,16 +464,18 @@ export class Renderer3D {
     this.rimLight.position.set(-28, 22, -32);
     this.scene.add(this.rimLight);
 
-    // 4. Load Ghibli 2D Sprite Pack (village + giant + bg_vista) upfront
+    // 4. Load Ghibli 2D Sprite Pack (village + giant + landscape + props) upfront
     this.spritePack = loadSpritePack(THREE) || {};
 
     // 5. Dynamic Sky Dome + Sun/Moon + Stars
     this._initSky();
 
-    // 6. Painted Ghibli Mountain Vista + Scrolling Valley Ground + 3 Parallax Ridges + 3D Clouds
+    // 6. Multi-layer Parallax Ghibli Landscape, Watercolor Clouds, Scrolling Props & Atmospheric Life
     this.toonGrad = createToonGradient();
     this._initLandscape();
     this._initClouds();
+    this._initWorldProps();
+    this._initAtmosphericLife();
 
     // 7. Hand-Painted 2.5D Ghibli Onbu Giant + Curved Mossy 3D Back Plateau
     this.giant = createGiant3D(this.spritePack);
@@ -452,7 +505,7 @@ export class Renderer3D {
       fog: false,
     });
     this.skyDome = new THREE.Mesh(skyGeo, skyMat);
-    this.skyDome.renderOrder = -10;
+    this.skyDome.renderOrder = -20;
     this.scene.add(this.skyDome);
 
     // Luminous Golden Sunlight Glow disc (casts warm Ghibli atmospheric bloom)
@@ -480,7 +533,7 @@ export class Renderer3D {
       })
     );
     this.sunSprite.scale.set(58, 58, 1);
-    this.sunSprite.renderOrder = -4;
+    this.sunSprite.renderOrder = -15;
     this.scene.add(this.sunSprite);
 
     // Night stars (1 draw call)
@@ -560,17 +613,46 @@ export class Renderer3D {
       this.sunSprite.material.opacity = lerp(0.18, 0.78, daylight);
     }
 
-    // Harmonize painted Ghibli mountain vista with daylight, sunset & weather
-    if (this.bgVistaMat) {
-      this.bgVistaMat.color
-        .set('#ffffff')
-        .lerp(sunsetWarm, sunset * 0.2)
+    // Harmonize far mountains & mid rolling hills with biome, daylight, sunset & weather
+    const bId = biome.id || 'grassland';
+    const mtnBiome = this._color.set('#ffffff');
+    if (bId === 'desert') mtnBiome.set('#f5cfa0');
+    else if (bId === 'mountains') mtnBiome.set('#d2e4f0');
+    else if (bId === 'jungle') mtnBiome.set('#cbbce0');
+    else if (bId === 'ruins') mtnBiome.set('#d8cfc4');
+
+    if (this.bgMountainsMat) {
+      this.bgMountainsMat.color
+        .copy(mtnBiome)
+        .lerp(sunsetWarm, sunset * 0.24)
         .lerp(nightBot, (1 - daylight) * 0.62);
       if (weatherType === 'rain') {
-        this.bgVistaMat.color.lerp(this._color.set('#a0b4c2'), 0.26);
+        this.bgMountainsMat.color.lerp(this._colorB.set('#96aebd'), 0.28);
       } else if (weatherType === 'pollen_storm') {
-        this.bgVistaMat.color.lerp(this._color.set('#caa4de'), 0.2);
+        this.bgMountainsMat.color.lerp(this._colorB.set('#c49ed8'), 0.22);
       }
+    }
+
+    if (this.bgHillsMat) {
+      const hillTint = this._color.set('#ffffff');
+      if (bId === 'desert') hillTint.set('#f0c88e');
+      else if (bId === 'mountains') hillTint.set('#c6dad8');
+      else if (bId === 'jungle') hillTint.set('#b8b0cc');
+      else if (bId === 'ruins') hillTint.set('#ccc4b4');
+      this.bgHillsMat.color
+        .copy(hillTint)
+        .lerp(sunsetWarm, sunset * 0.2)
+        .lerp(nightBot, (1 - daylight) * 0.58);
+      if (weatherType === 'rain') {
+        this.bgHillsMat.color.lerp(this._colorB.set('#8ca2b0'), 0.25);
+      } else if (weatherType === 'pollen_storm') {
+        this.bgHillsMat.color.lerp(this._colorB.set('#b892ce'), 0.2);
+      }
+    }
+
+    if (this.sunbeamMat) {
+      const beamVis = weatherType === 'rain' ? 0 : clamp((daylight - 0.35) / 0.65, 0, 1);
+      this.sunbeamMat.opacity = 0.085 * beamVis;
     }
 
     // Keep sunlit bg_ground bright, warm & harmonious (never dark muddy green!)
@@ -593,81 +675,273 @@ export class Renderer3D {
   }
 
   _initLandscape() {
-    // 1. Wide painted Ghibli Mountain & Sky Vista panorama (1 draw call)
-    // Positioned so turquoise-to-gold sky, cumulus clouds & terracotta/sage mountains
-    // shine beautifully in BOTH default village view AND zoomed-out full-dino view!
-    const vistaTex = this.spritePack.bg_vista || createFallbackVistaTexture();
-    this.bgVistaMat = new THREE.MeshBasicMaterial({
-      map: vistaTex,
+    // 1. Far Dramatic Terracotta & Sage Mountain Panorama (seamless RepeatWrapping, renderOrder = -12)
+    this.bgMountainsTex = this.spritePack.bg_mountains_far || createFallbackVistaTexture();
+    this.bgMountainsTex.wrapS = THREE.RepeatWrapping;
+    this.bgMountainsTex.wrapT = THREE.ClampToEdgeWrapping;
+    this.bgMountainsTex.repeat.set(2.2, 1.0);
+    this.bgMountainsTex.anisotropy = 4;
+    this.bgMountainsMat = new THREE.MeshBasicMaterial({
+      map: this.bgMountainsTex,
       color: new THREE.Color('#ffffff'),
+      transparent: true,
       fog: false,
       depthWrite: false,
     });
-    const vistaGeo = new THREE.PlaneGeometry(420, 68);
-    this.bgVistaMesh = new THREE.Mesh(vistaGeo, this.bgVistaMat);
-    this.bgVistaMesh.position.set(0, 32, -155);
-    this.bgVistaMesh.renderOrder = -5;
-    this.scene.add(this.bgVistaMesh);
+    this.bgMountainsMesh = new THREE.Mesh(new THREE.PlaneGeometry(520, 80), this.bgMountainsMat);
+    this.bgMountainsMesh.position.set(0, 24, -155);
+    this.bgMountainsMesh.renderOrder = -12;
+    this.scene.add(this.bgMountainsMesh);
 
-    // 2. Bright, warm, sunlit painted valley floor using bg_ground (RepeatWrapping, scrolls with state.distance)
-    // Ends right in front of bgVistaMesh (z=-154) bathed in golden horizon fog so it melts seamlessly into the mountains!
+    // 2. Midground Rolling Terraced Meadows & Distant Tree Groves (seamless RepeatWrapping, renderOrder = -6)
+    this.bgHillsTex = this.spritePack.bg_hills_mid || createFallbackVistaTexture();
+    this.bgHillsTex.wrapS = THREE.RepeatWrapping;
+    this.bgHillsTex.wrapT = THREE.ClampToEdgeWrapping;
+    this.bgHillsTex.repeat.set(2.8, 1.0);
+    this.bgHillsTex.anisotropy = 4;
+    this.bgHillsMat = new THREE.MeshBasicMaterial({
+      map: this.bgHillsTex,
+      color: new THREE.Color('#ffffff'),
+      transparent: true,
+      fog: false,
+      depthWrite: false,
+    });
+    this.bgHillsMesh = new THREE.Mesh(new THREE.PlaneGeometry(360, 56), this.bgHillsMat);
+    this.bgHillsMesh.position.set(0, 21, -84);
+    this.bgHillsMesh.renderOrder = -6;
+    this.scene.add(this.bgHillsMesh);
+
+    // 3. Undulating Sunlit Valley Floor Locked 1:1 to Dinosaur Footsteps
+    // Flat y=-0.02 along walking track (z >= -10), gently rising rolling hills toward z = -88
     this.groundTex = this.spritePack.bg_ground || createValleyGroundTexture();
     this.groundTex.wrapS = THREE.RepeatWrapping;
     this.groundTex.wrapT = THREE.RepeatWrapping;
-    this.groundTex.repeat.set(18, 9);
+    this.groundTex.repeat.set(20, 5); // 1 UV tile = 480 / 20 = 24.0 world units
     this.groundTex.anisotropy = 4;
     this.groundMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ffffff'),
       map: this.groundTex,
       fog: true,
     });
-    const groundGeo = new THREE.PlaneGeometry(480, 220);
+    const groundGeo = new THREE.PlaneGeometry(480, 120, 48, 16);
     groundGeo.rotateX(-Math.PI * 0.5);
+    const gPos = groundGeo.attributes.position;
+    for (let i = 0; i < gPos.count; i++) {
+      const vx = gPos.getX(i);
+      const vz = gPos.getZ(i) - 28; // plane center z = -28
+      gPos.setY(i, getValleyGroundY(vx, vz));
+    }
+    groundGeo.computeVertexNormals();
     this.groundMesh = new THREE.Mesh(groundGeo, this.groundMat);
-    this.groundMesh.position.set(0, -0.05, -44);
+    this.groundMesh.position.set(0, 0, -28);
     this.scene.add(this.groundMesh);
 
     this.ridges = [];
   }
 
   _initClouds() {
-    // 16 fluffy layered Ghibli cumulus cloud clusters rendered in 1 InstancedMesh draw call
-    const puffGeo = new THREE.SphereGeometry(1, 10, 8);
-    this.cloudMat = new THREE.MeshToonMaterial({
-      color: '#fffdf4',
-      gradientMap: this.toonGrad,
+    // 14 Hand-painted Watercolor Ghibli Clouds (2 InstancedMesh draw calls, NO plastic spheres!)
+    const cloudQuad = new THREE.PlaneGeometry(1, 1);
+    this.cloudMat1 = new THREE.MeshBasicMaterial({
+      map: this.spritePack.bg_cloud_1 || null,
+      color: new THREE.Color('#fffdf6'),
+      transparent: true,
+      opacity: 0.92,
+      fog: false,
+      depthWrite: false,
+    });
+    this.cloudMat2 = new THREE.MeshBasicMaterial({
+      map: this.spritePack.bg_cloud_2 || null,
+      color: new THREE.Color('#fffdf6'),
       transparent: true,
       opacity: 0.88,
+      fog: false,
+      depthWrite: false,
     });
-    this.cloudClusters = [];
-    let totalPuffs = 0;
 
-    for (let i = 0; i < 16; i++) {
-      const puffCount = 3 + (i % 3);
-      const puffs = [];
-      for (let p = 0; p < puffCount; p++) {
-        puffs.push({
-          ox: (p - (puffCount - 1) * 0.5) * (2.9 + (i % 2) * 0.75),
-          oy: (p % 2 === 0 ? 0.55 : -0.2) + (p === 1 ? 0.8 : 0),
-          oz: (p % 2 - 0.5) * 1.1,
-          sx: 3.4 + (p === 1 ? 1.5 : 0) + (i % 3) * 0.55,
-          sy: 1.8 + (p === 1 ? 0.78 : 0),
-          sz: 2.3 + (i % 2) * 0.6,
-        });
+    this.clouds1 = [];
+    this.clouds2 = [];
+    for (let i = 0; i < 14; i++) {
+      const entry = {
+        x: -165 + (i / 14) * 330 + (seededRand(i * 3.1) - 0.5) * 18,
+        y: 34 + (i % 4) * 6.5 + seededRand(i * 7.4) * 4,
+        z: -102 - (i % 5) * 9.5,
+        w: 38 + seededRand(i * 5.2) * 26,
+        h: 19 + seededRand(i * 5.2) * 13,
+        speed: 0.35 + seededRand(i * 9.1) * 0.45,
+        phase: i * 1.1,
+      };
+      if (i % 2 === 0) this.clouds1.push(entry);
+      else this.clouds2.push(entry);
+    }
+
+    this.cloudMesh1 = new THREE.InstancedMesh(cloudQuad, this.cloudMat1, this.clouds1.length);
+    this.cloudMesh1.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.cloudMesh1.renderOrder = -8;
+    this.cloudMesh1.frustumCulled = false;
+    this.scene.add(this.cloudMesh1);
+
+    this.cloudMesh2 = new THREE.InstancedMesh(cloudQuad, this.cloudMat2, this.clouds2.length);
+    this.cloudMesh2.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.cloudMesh2.renderOrder = -8;
+    this.cloudMesh2.frustumCulled = false;
+    this.scene.add(this.cloudMesh2);
+  }
+
+  _initWorldProps() {
+    // 72 Living Scrolling World Props (54 mid-valley strictly behind dino + 18 foreground wildflower tufts)
+    // 5 InstancedMesh draw calls total (4 prop types + 1 ground shadow layer)
+    const propQuad = new THREE.PlaneGeometry(1, 1);
+    propQuad.translate(0, 0.5, 0);
+
+    const makePropBucket = (key, maxCount) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.spritePack[key] || null,
+        color: new THREE.Color('#ffffff'),
+        transparent: true,
+        alphaTest: 0.14,
+        side: THREE.DoubleSide,
+        fog: true,
+      });
+      const mesh = new THREE.InstancedMesh(propQuad, mat, maxCount);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      this.scene.add(mesh);
+      return { mesh, mat, items: [] };
+    };
+
+    this.propBuckets = {
+      prop_pine: makePropBucket('prop_pine', 32),
+      prop_boulder: makePropBucket('prop_boulder', 24),
+      prop_ruin: makePropBucket('prop_ruin', 14),
+      prop_grass: makePropBucket('prop_grass', 40),
+    };
+
+    // Prop ground shadows (1 draw call)
+    const shGeo = new THREE.PlaneGeometry(1, 1);
+    shGeo.rotateX(-Math.PI * 0.5);
+    this.propShadowMesh = new THREE.InstancedMesh(
+      shGeo,
+      new THREE.MeshBasicMaterial({
+        map: createShadowTexture(),
+        transparent: true,
+        depthWrite: false,
+        fog: true,
+      }),
+      80
+    );
+    this.propShadowMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.propShadowMesh.frustumCulled = false;
+    this.propShadowMesh.count = 0;
+    this.scene.add(this.propShadowMesh);
+
+    this.WORLD_PROP_SPAN = 220;
+
+    // 54 Mid-valley props strictly behind dinosaur's walking track (z = -12 .. -68)
+    for (let i = 0; i < 54; i++) {
+      const r1 = seededRand(i * 11.7 + 1);
+      const r2 = seededRand(i * 23.3 + 4);
+      const r3 = seededRand(i * 37.9 + 9);
+      const x0 = -110 + (i / 54) * 220 + (r1 - 0.5) * 6.5;
+      const z = -12 - r2 * 56;
+      let kind = 'prop_pine';
+      let scale = 4.6 + r3 * 3.1;
+      if (i % 7 === 3) {
+        kind = 'prop_ruin';
+        scale = 3.7 + r3 * 1.6;
+      } else if (i % 4 === 1) {
+        kind = 'prop_boulder';
+        scale = 2.9 + r3 * 2.6;
+      } else if (i % 3 === 2) {
+        kind = 'prop_grass';
+        scale = 2.3 + r3 * 1.4;
       }
-      totalPuffs += puffCount;
-      this.cloudClusters.push({
-        x: -135 + (i / 16) * 270 + (Math.random() - 0.5) * 12,
-        y: 26.0 + (i % 5) * 3.8,
-        z: -50 - (i % 4) * 22,
-        speed: 0.48 + (i % 4) * 0.22,
-        puffs,
+      this.propBuckets[kind].items.push({
+        x0,
+        z,
+        scale,
+        swayAmp: kind === 'prop_pine' || kind === 'prop_grass' ? 0.032 : 0,
+        phase: i * 0.83,
+        fg: false,
       });
     }
 
-    this.cloudInstanced = new THREE.InstancedMesh(puffGeo, this.cloudMat, totalPuffs);
-    this.cloudInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.scene.add(this.cloudInstanced);
+    // 18 Foreground framing wildflower/shrub tufts (z = +15 .. +23, low height so dino & village stay clear)
+    for (let i = 0; i < 18; i++) {
+      const r1 = seededRand(i * 17.5 + 101);
+      const r2 = seededRand(i * 29.1 + 202);
+      const x0 = -110 + (i / 18) * 220 + (r1 - 0.5) * 9.0;
+      const z = 15 + r2 * 8.0;
+      const scale = 1.65 + r1 * 1.15;
+      this.propBuckets.prop_grass.items.push({
+        x0,
+        z,
+        scale,
+        swayAmp: 0.06,
+        phase: i * 1.37,
+        fg: true,
+      });
+    }
+  }
+
+  _initAtmosphericLife() {
+    // 1. Diagonal Golden Sunbeams (3 soft additive tilted light shafts, 1 draw call)
+    this.sunbeamMat = new THREE.MeshBasicMaterial({
+      map: createSunbeamTexture(),
+      color: new THREE.Color('#fff1c2'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.085,
+      fog: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.sunbeamMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(24, 108), this.sunbeamMat, 3);
+    this.sunbeamMesh.renderOrder = -9;
+    this.sunbeamMesh.frustumCulled = false;
+    const beamConfigs = [
+      { x: -34, y: 42, z: -112, rot: -0.34, sx: 1.1 },
+      { x: 12, y: 46, z: -96, rot: -0.32, sx: 1.4 },
+      { x: 52, y: 44, z: -78, rot: -0.36, sx: 0.95 },
+    ];
+    beamConfigs.forEach((b, i) => {
+      this._dummy.position.set(b.x, b.y, b.z);
+      this._dummy.rotation.set(0, 0, b.rot);
+      this._dummy.scale.set(b.sx, 1, 1);
+      this._dummy.updateMatrix();
+      this.sunbeamMesh.setMatrixAt(i, this._dummy.matrix);
+    });
+    this.sunbeamMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.sunbeamMesh);
+
+    // 2. Distant Soaring Birds (7 graceful V-silhouetted birds, 1 draw call)
+    const birdMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#3b4238'),
+      side: THREE.DoubleSide,
+      fog: false,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.65,
+    });
+    this.birdCount = 7;
+    this.birds = [];
+    for (let i = 0; i < this.birdCount; i++) {
+      this.birds.push({
+        x0: -60 + i * 21 + (seededRand(i * 4.4) - 0.5) * 10,
+        y0: 27 + seededRand(i * 8.2) * 16,
+        z: -68 - seededRand(i * 12.1) * 44,
+        speed: 1.6 + seededRand(i * 6.3) * 1.4,
+        flapSpeed: 3.2 + seededRand(i * 3.7) * 1.8,
+        scale: 1.0 + seededRand(i * 5.9) * 0.75,
+        phase: i * 1.4,
+      });
+    }
+    this.birdMesh = new THREE.InstancedMesh(createBirdGeometry(), birdMat, this.birdCount);
+    this.birdMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.birdMesh.renderOrder = -7;
+    this.birdMesh.frustumCulled = false;
+    this.scene.add(this.birdMesh);
   }
 
   _initVillageLayers() {
@@ -825,9 +1099,9 @@ export class Renderer3D {
     this.smokeInstanced.count = 0;
     this.giant.villageAnchor.add(this.smokeInstanced);
 
-    // 2. Floating Weather & Sunlit Pollen Particles (1 draw call)
+    // 2. Floating Weather & Delicate Sunlit Pollen Motes (1 draw call)
     const wxCount = 72;
-    const wxGeo = new THREE.SphereGeometry(0.14, 6, 5);
+    const wxGeo = new THREE.SphereGeometry(0.07, 6, 5);
     this.wxMat = new THREE.MeshBasicMaterial({
       color: '#fff6d6',
       transparent: true,
@@ -973,39 +1247,115 @@ export class Renderer3D {
     const weatherType = state.weather?.type || 'clear';
     this._updateSky(biome, tod, weatherType);
 
-    // Warm golden sunlight glow arc in front of bg_vista sky
     const sunAngle = (tod - 0.25) * Math.PI * 2;
+    const daylight = clamp(Math.sin(sunAngle) * 0.85 + 0.58, 0.2, 1.0);
     const sx = Math.cos(sunAngle) * 115 + 24;
-    const sy = clamp(Math.sin(sunAngle) * 52 + 28, 18, 68);
-    this.sunSprite.position.set(sx, sy, -152);
+    const sy = clamp(Math.sin(sunAngle) * 52 + 28, 22, 68);
+    this.sunSprite.position.set(sx, sy, -158);
     this.sunLight.position.set(clamp(sx * 0.4, -60, 60), Math.max(26, sy * 0.7), 34);
 
-    // Subtle parallax shift for painted Ghibli mountain vista so edges never show
-    if (this.bgVistaMesh) {
-      this.bgVistaMesh.position.x = this._camTarget.x * 0.45;
-    }
-
-    // Scroll sunlit painted valley floor smoothly with state.distance
+    // Exact world travel locked 1:1 to dinosaur footsteps!
     const dist = state.distance || 0;
-    this.groundTex.offset.x = (dist * 0.045) % 1;
+    const worldX = dist * WORLD_UNITS_PER_DIST;
 
-    // Update drifting layered 3D cumulus clouds
-    let ci = 0;
-    const cloudTint = this._color.set('#fffdf6').lerp(this._colorB.set('#f5ebbe'), 0.22);
-    if (weatherType === 'rain') cloudTint.lerp(this._colorB.set('#96a8b5'), 0.35);
-    this.cloudMat.color.copy(cloudTint);
-
-    for (const cl of this.cloudClusters) {
-      const cx = (((cl.x - nowSec * cl.speed - dist * 0.14 + 135) % 270) + 270) % 270 - 135;
-      for (const p of cl.puffs) {
-        this._dummy.position.set(cx + p.ox, cl.y + p.oy + Math.sin(nowSec * 0.4 + cl.z) * 0.25, cl.z + p.oz);
-        this._dummy.scale.set(p.sx, p.sy, p.sz);
-        this._dummy.rotation.set(0, 0, 0);
-        this._dummy.updateMatrix();
-        this.cloudInstanced.setMatrixAt(ci++, this._dummy.matrix);
-      }
+    // 1. Far terracotta/sage mountain parallax (repeat=2.2 over width 520 => 1 tile = 236.36 units)
+    if (this.bgMountainsTex) {
+      this.bgMountainsTex.offset.x = ((worldX * 0.04) / 236.36) % 1;
     }
-    this.cloudInstanced.instanceMatrix.needsUpdate = true;
+    if (this.bgMountainsMesh) {
+      this.bgMountainsMesh.position.x = this._camTarget.x * 0.55;
+    }
+
+    // 2. Midground rolling green/ochre hills parallax (repeat=2.8 over width 360 => 1 tile = 128.57 units)
+    if (this.bgHillsTex) {
+      this.bgHillsTex.offset.x = ((worldX * 0.18) / 128.57) % 1;
+    }
+    if (this.bgHillsMesh) {
+      this.bgHillsMesh.position.x = this._camTarget.x * 0.25;
+    }
+
+    // 3. Valley floor exact 1:1 ground lock (repeat=20 over width 480 => 1 tile = 24.0 world units)
+    this.groundTex.offset.x = (worldX / 24.0) % 1;
+
+    // 4. Painted Watercolor Ghibli Clouds drifting gently across the sky
+    const cloudTint = this._color.set('#fffdf6').lerp(this._colorB.set('#f8ebc4'), 0.2);
+    if (weatherType === 'rain') cloudTint.lerp(this._colorB.set('#8ca0b0'), 0.36);
+    else if (weatherType === 'pollen_storm') cloudTint.lerp(this._colorB.set('#c4a4d8'), 0.24);
+    const nightAmt = (1 - daylight) * 0.52;
+    cloudTint.lerp(this._colorB.set('#3d4868'), nightAmt);
+    this.cloudMat1.color.copy(cloudTint);
+    this.cloudMat2.color.copy(cloudTint);
+
+    const spanC = 330;
+    const updateCloudGroup = (list, mesh) => {
+      for (let i = 0; i < list.length; i++) {
+        const cl = list[i];
+        const cx = ((((cl.x - nowSec * cl.speed - worldX * 0.06) + spanC * 0.5) % spanC) + spanC) % spanC - spanC * 0.5;
+        this._dummy.position.set(cx, cl.y + Math.sin(nowSec * 0.35 + cl.phase) * 0.45, cl.z);
+        this._dummy.rotation.set(0, 0, 0);
+        this._dummy.scale.set(cl.w, cl.h, 1);
+        this._dummy.updateMatrix();
+        mesh.setMatrixAt(i, this._dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    updateCloudGroup(this.clouds1, this.cloudMesh1);
+    updateCloudGroup(this.clouds2, this.cloudMesh2);
+
+    // 5. Living Scrolling World Props (locked 1:1 to dinosaur footsteps, riding undulating terrain!)
+    const bId = biome.id || 'grassland';
+    const propTint = this._color.set('#ffffff');
+    if (bId === 'desert') propTint.set('#e8be84');
+    else if (bId === 'mountains') propTint.set('#d2e2e0');
+    else if (bId === 'jungle') propTint.set('#cab8da');
+    else if (bId === 'ruins') propTint.set('#d8cfc2');
+    propTint.lerp(this._colorB.set('#465272'), nightAmt);
+
+    const spanP = this.WORLD_PROP_SPAN || 220;
+    let pShCount = 0;
+
+    for (const bucket of Object.values(this.propBuckets)) {
+      bucket.mat.color.copy(propTint);
+      const items = bucket.items;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const px = ((((it.x0 - worldX) + spanP * 0.5) % spanP) + spanP) % spanP - spanP * 0.5;
+        const py = getValleyGroundY(px, it.z);
+        const sway = it.swayAmp ? Math.sin(nowSec * 1.45 + it.phase) * it.swayAmp : 0;
+
+        this._dummy.position.set(px, py - 0.08, it.z);
+        this._dummy.rotation.set(0, 0, sway);
+        this._dummy.scale.set(it.scale, it.scale, 1);
+        this._dummy.updateMatrix();
+        bucket.mesh.setMatrixAt(i, this._dummy.matrix);
+
+        if (!it.fg && pShCount < 80) {
+          this._dummy.position.set(px, py + 0.04, it.z);
+          this._dummy.rotation.set(0, 0, 0);
+          this._dummy.scale.set(it.scale * 0.9, 1, it.scale * 0.42);
+          this._dummy.updateMatrix();
+          this.propShadowMesh.setMatrixAt(pShCount++, this._dummy.matrix);
+        }
+      }
+      bucket.mesh.count = items.length;
+      if (items.length > 0) bucket.mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.propShadowMesh.count = pShCount;
+    if (pShCount > 0) this.propShadowMesh.instanceMatrix.needsUpdate = true;
+
+    // 6. Distant Soaring Birds gliding lazily across the sky
+    for (let i = 0; i < this.birdCount; i++) {
+      const bd = this.birds[i];
+      const bx = ((((bd.x0 + nowSec * bd.speed - worldX * 0.05) + 95) % 190) + 190) % 190 - 95;
+      const by = bd.y0 + Math.sin(nowSec * 0.8 + bd.phase) * 1.4;
+      const flap = 0.55 + Math.abs(Math.sin(nowSec * bd.flapSpeed + bd.phase)) * 0.75;
+      this._dummy.position.set(bx, by, bd.z);
+      this._dummy.rotation.set(0, 0, Math.sin(nowSec * 0.7 + bd.phase) * 0.08);
+      this._dummy.scale.set(bd.scale, bd.scale * flap, 1);
+      this._dummy.updateMatrix();
+      this.birdMesh.setMatrixAt(i, this._dummy.matrix);
+    }
+    this.birdMesh.instanceMatrix.needsUpdate = true;
   }
 
   _updateVillage(state, nowSec) {
