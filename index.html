@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Wanderkoloss – Aufbauspiel auf dem Giganten</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+    <canvas id="map-canvas" hidden></canvas>
+
+    <!-- Top HUD -->
+    <header id="top-hud">
+      <div class="hud-group resources" id="res-bar"></div>
+      <div class="hud-group status-pill">
+        <span id="pop-badge" title="Bewohner / Wohnraum (Freie Arbeiter)">👥 8/8</span>
+        <span id="happy-badge" title="Dorf-Zufriedenheit">😊 72%</span>
+        <span id="day-badge">Tag 1/25</span>
+        <span id="biome-badge">🌾 Grasland</span>
+        <span id="climate-badge">Mild • Normal</span>
+      </div>
+      <div class="hud-group controls">
+        <button id="btn-map" class="icon-btn accent-outline" title="Weltkarte (M)">🗺️ Karte</button>
+        <button id="btn-research" class="icon-btn accent-outline" title="Forschung (T)">🔬 Forschung</button>
+        <button id="btn-pause" class="icon-btn" title="Pause">⏸</button>
+        <button id="btn-1x" class="icon-btn active" title="1× Tempo">1×</button>
+        <button id="btn-2x" class="icon-btn" title="2× Tempo">2×</button>
+        <button id="btn-mute" class="icon-btn" title="Ton an/aus">🔊</button>
+        <button id="btn-save" class="icon-btn" title="Speichern">💾</button>
+      </div>
+    </header>
+
+    <!-- Zoom Controls (Bottom-Left) -->
+    <div id="zoom-controls">
+      <button id="btn-zoom-in" class="icon-btn" title="Hineinzoomen">＋</button>
+      <button id="btn-zoom-out" class="icon-btn" title="Herauszoomen">－</button>
+      <button id="btn-zoom-reset" class="icon-btn" title="Kamera zentrieren">⊙</button>
+    </div>
+
+    <!-- Giant Symbiosis Panel (Right) -->
+    <aside id="giant-panel">
+      <div class="panel-title">
+        <span>🦕 Wanderkoloss</span>
+        <span id="giant-state-badge" class="state-chip">Läuft</span>
+      </div>
+      <div class="trust-row">
+        <span>Vertrauen:</span>
+        <strong id="trust-label">Gehorcht</strong>
+      </div>
+      <div class="bars">
+        <div class="bar-row"><span>❤️ Leben</span><div class="bar"><div id="bar-hp" class="fill hp"></div></div></div>
+        <div class="bar-row"><span>🍄 Hunger</span><div class="bar"><div id="bar-hunger" class="fill hunger"></div></div></div>
+        <div class="bar-row"><span>💤 Ruhe</span><div class="bar"><div id="bar-fatigue" class="fill fatigue"></div></div></div>
+        <div class="bar-row"><span>☠️ Gift</span><div class="bar"><div id="bar-poison" class="fill poison"></div></div></div>
+        <div class="bar-row"><span>🤝 Band</span><div class="bar"><div id="bar-trust" class="fill trust"></div></div></div>
+      </div>
+      <div class="cmd-grid">
+        <button class="cmd-btn" data-cmd="pet" title="Streichle den Giganten (+Vertrauen)">💚 Streicheln</button>
+        <button class="cmd-btn" data-cmd="feed" title="Futterwerfer (4 Giganten-Futter)">🎯 Füttern</button>
+        <button class="cmd-btn" data-cmd="heal" title="Onbu-Doktor (2 Gegengift)">💉 Heilen</button>
+        <button class="cmd-btn" data-cmd="walk" title="Hornbläser-Turm">🚶 Laufen</button>
+        <button class="cmd-btn" data-cmd="sleep" title="Hornbläser-Turm">💤 Schlafen</button>
+        <button class="cmd-btn" data-cmd="sprint" title="Hornbläser-Turm">⚡ Rennen</button>
+      </div>
+      <div id="expedition-list"></div>
+    </aside>
+
+    <!-- Selected Building Inspector (Left) -->
+    <aside id="inspector-panel" hidden>
+      <div class="insp-head">
+        <strong id="insp-title">Gebäude</strong>
+        <button id="insp-close" class="icon-btn">✕</button>
+      </div>
+      <div id="insp-desc" class="insp-desc"></div>
+      <div id="insp-workers" class="insp-section" hidden>
+        <span>Arbeiter: <strong id="insp-worker-count">0/2</strong></span>
+        <div class="insp-btn-row">
+          <button id="btn-worker-minus" class="icon-btn">－</button>
+          <button id="btn-worker-plus" class="icon-btn">＋</button>
+        </div>
+      </div>
+      <div id="insp-crops" class="insp-section" hidden>
+        <div class="insp-label">Kultur wählen:</div>
+        <div id="insp-crop-buttons" class="crop-grid"></div>
+      </div>
+      <div class="insp-actions">
+        <button id="btn-insp-repair" class="secondary-btn" hidden>🔧 Reparieren (3🪵)</button>
+        <button id="btn-insp-demolish" class="danger-btn">🪓 Abreißen</button>
+      </div>
+    </aside>
+
+    <!-- Toast Notifications -->
+    <div id="toast-box"></div>
+
+    <!-- Bottom Categorized Build Bar -->
+    <footer id="build-bar">
+      <div class="build-top">
+        <div id="cat-tabs"></div>
+        <div id="tool-hint">Ziehen zum Bewegen • Mausrad zum Zoomen • Klick auf Kopf zum Streicheln</div>
+      </div>
+      <div id="build-buttons"></div>
+    </footer>
+
+    <!-- Start Overlay -->
+    <div id="start-modal" class="modal-backdrop">
+      <div class="modal-card wide">
+        <h1>🦕 Wanderkoloss</h1>
+        <p class="lead">
+          Inspiriert von <em>The Wandering Village</em>: Führe eine kleine Gemeinschaft auf dem Rücken eines
+          lebenden Giganten durch eine vergiftete Welt bis zur <strong>Grünen Zuflucht</strong>.
+        </p>
+        <div class="feature-grid">
+          <div><strong>🏗️ Dorf & Arbeiter</strong><br />Weise Arbeiter zu, lege Straßen an, veredle Holz, Stein und Mahlzeiten.</div>
+          <div><strong>💚 Symbiose oder 🩸 Parasit</strong><br />Streichle, füttere & heile den Giganten – oder beute ihn rücksichtslos aus.</div>
+          <div><strong>🗺️ Weltkarte & Späher</strong><br />Steuere Weggabelungen per Hornbläser und schicke Spähtrupps zu Ruinen.</div>
+          <div><strong>🔬 Forschung & Klima</strong><br />Erforsche Kaktus-Anbau für die Wüste, Dekontaminatoren & Giganten-Medizin.</div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-start-new" class="primary-btn">Neue Reise starten</button>
+          <button id="btn-start-load" class="secondary-btn" hidden>Spielstand fortsetzen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Research Tree Modal -->
+    <div id="research-modal" class="modal-backdrop" hidden>
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h2>🔬 Forschungsbaum</h2>
+          <button id="btn-close-research" class="icon-btn">✕</button>
+        </div>
+        <div id="research-status" class="research-status"></div>
+        <div id="research-grid" class="research-grid"></div>
+      </div>
+    </div>
+
+    <!-- End Modal -->
+    <div id="end-modal" class="modal-backdrop" hidden>
+      <div class="modal-card">
+        <h2 id="end-title">Reise beendet</h2>
+        <p id="end-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-endless" class="secondary-btn" hidden>Endlos weiterspielen</button>
+          <button id="btn-restart" class="primary-btn">Neue Reise starten</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
