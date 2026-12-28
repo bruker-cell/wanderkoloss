@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { GRID_COLS, GRID_ROWS } from './config.js';
 
-export const BACK_BASE_Y = 7.4;
+export const BACK_BASE_Y = 16.0;
 export const TILE_SIZE = 1.0;
 
 /**
@@ -121,126 +121,98 @@ function createFallbackBackTexture() {
 
 /**
  * Graceful hand-painted Ghibli fallback CanvasTextures for giant parts
- * if sprites.js has not yet supplied giant_head / giant_body / giant_leg / giant_tail.
+ * if sprites.js has not yet supplied giant_dino_body / giant_head / giant_leg.
  */
 function createFallbackGiantTexture(kind) {
-  const w = kind === 'giant_leg' ? 256 : 512;
-  const h = kind === 'giant_body' || kind === 'giant_tail' ? 256 : kind === 'giant_leg' ? 256 : 512;
+  const isDinoBody = kind === 'giant_dino_body';
+  const w = isDinoBody ? 1024 : kind === 'giant_leg' ? 256 : 512;
+  const h = isDinoBody ? 512 : kind === 'giant_body' || kind === 'giant_tail' ? 256 : kind === 'giant_leg' ? 256 : 512;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = '#36271c';
+  ctx.strokeStyle = '#3a2a1d';
   ctx.lineWidth = 5;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  if (kind === 'giant_head') {
-    // Pale curved horns
-    ctx.fillStyle = '#e2d2ab';
-    ctx.beginPath();
-    ctx.moveTo(190, 175);
-    ctx.quadraticCurveTo(95, 95, 68, 52);
-    ctx.quadraticCurveTo(135, 78, 225, 145);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Neck + head silhouette facing right
-    const grad = ctx.createLinearGradient(80, 120, 420, 380);
-    grad.addColorStop(0, '#6e8749');
-    grad.addColorStop(0.55, '#829958');
-    grad.addColorStop(1, '#9b966b');
+  if (isDinoBody) {
+    // Seamless sauropod body + tail + neck fallback matching giant_dino_body.png proportions
+    const grad = ctx.createLinearGradient(0, 80, 0, 420);
+    grad.addColorStop(0, '#7c9c4e');
+    grad.addColorStop(0.45, '#b6a96f');
+    grad.addColorStop(1, '#9d8a5e');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(45, 315);
-    ctx.quadraticCurveTo(145, 165, 290, 165);
-    ctx.quadraticCurveTo(435, 175, 462, 245);
-    ctx.quadraticCurveTo(465, 315, 360, 338);
-    ctx.quadraticCurveTo(220, 365, 65, 395);
+    // Tail tip -> back -> neck tip -> belly -> tail underside
+    ctx.moveTo(280, 460);
+    ctx.quadraticCurveTo(30, 440, 40, 360);
+    ctx.quadraticCurveTo(60, 290, 350, 210);
+    ctx.quadraticCurveTo(540, 110, 740, 145);
+    ctx.quadraticCurveTo(850, 115, 965, 25);
+    ctx.lineTo(995, 85);
+    ctx.quadraticCurveTo(860, 190, 760, 320);
+    ctx.quadraticCurveTo(560, 405, 360, 350);
+    ctx.quadraticCurveTo(160, 330, 85, 375);
+    ctx.quadraticCurveTo(95, 425, 280, 460);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Hanging moss beard
-    ctx.strokeStyle = '#4e7337';
-    ctx.lineWidth = 8;
-    for (let i = 0; i < 6; i++) {
-      const bx = 250 + i * 32;
-      ctx.beginPath();
-      ctx.moveTo(bx, 335);
-      ctx.quadraticCurveTo(bx - 12, 395, bx + 4, 445 - (i % 2) * 28);
-      ctx.stroke();
-    }
-
-    // Gentle dark eye
-    ctx.fillStyle = '#f2be5c';
-    ctx.strokeStyle = '#2d2016';
-    ctx.lineWidth = 4;
+    // Mossy upper back ridge
+    ctx.fillStyle = '#7da548';
     ctx.beginPath();
-    ctx.ellipse(325, 232, 22, 18, 0, 0, Math.PI * 2);
+    ctx.ellipse(545, 165, 210, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'giant_head') {
+    // Pale curved horns
+    ctx.fillStyle = '#e8dbb8';
+    ctx.beginPath();
+    ctx.moveTo(190, 175);
+    ctx.quadraticCurveTo(115, 95, 95, 58);
+    ctx.quadraticCurveTo(155, 84, 235, 145);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Neck stub + friendly dino head facing right
+    const grad = ctx.createLinearGradient(60, 140, 450, 380);
+    grad.addColorStop(0, '#8ea35a');
+    grad.addColorStop(0.55, '#a8b06a');
+    grad.addColorStop(1, '#bfb47c');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(25, 260);
+    ctx.quadraticCurveTo(150, 140, 310, 140);
+    ctx.quadraticCurveTo(455, 165, 485, 255);
+    ctx.quadraticCurveTo(480, 325, 365, 342);
+    ctx.quadraticCurveTo(210, 355, 78, 445);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gentle dark eye
     ctx.fillStyle = '#241a12';
     ctx.beginPath();
-    ctx.arc(330, 232, 11, 0, Math.PI * 2);
+    ctx.arc(335, 222, 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fffdf2';
     ctx.beginPath();
-    ctx.arc(335, 226, 4.5, 0, Math.PI * 2);
+    ctx.arc(340, 216, 4.5, 0, Math.PI * 2);
     ctx.fill();
-  } else if (kind === 'giant_body') {
-    const grad = ctx.createLinearGradient(0, 20, 0, 220);
-    grad.addColorStop(0, '#6b8447');
-    grad.addColorStop(0.5, '#7c8b56');
-    grad.addColorStop(1, '#98916a');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(28, 78);
-    ctx.quadraticCurveTo(256, 22, 484, 78);
-    ctx.quadraticCurveTo(492, 168, 420, 198);
-    ctx.quadraticCurveTo(256, 228, 92, 198);
-    ctx.quadraticCurveTo(20, 168, 28, 78);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Hanging belly vines
-    ctx.strokeStyle = '#4b6f35';
-    ctx.lineWidth = 6;
-    for (let i = 0; i < 9; i++) {
-      const vx = 78 + i * 44;
-      ctx.beginPath();
-      ctx.moveTo(vx, 185);
-      ctx.quadraticCurveTo(vx - 10, 220, vx + 6, 246 - (i % 3) * 12);
-      ctx.stroke();
-    }
   } else if (kind === 'giant_leg') {
-    const grad = ctx.createLinearGradient(60, 16, 190, 240);
-    grad.addColorStop(0, '#6d824b');
-    grad.addColorStop(0.65, '#868a62');
-    grad.addColorStop(1, '#756850');
+    const grad = ctx.createLinearGradient(70, 12, 185, 240);
+    grad.addColorStop(0, '#b5a870');
+    grad.addColorStop(0.65, '#9d9566');
+    grad.addColorStop(1, '#857c56');
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(76, 18);
-    ctx.lineTo(182, 18);
-    ctx.quadraticCurveTo(192, 130, 202, 218);
-    ctx.quadraticCurveTo(128, 242, 56, 218);
-    ctx.quadraticCurveTo(68, 128, 76, 18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (kind === 'giant_tail') {
-    const grad = ctx.createLinearGradient(490, 80, 20, 160);
-    grad.addColorStop(0, '#72884c');
-    grad.addColorStop(0.7, '#647d42');
-    grad.addColorStop(1, '#547338');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(492, 68);
-    ctx.quadraticCurveTo(285, 62, 34, 142);
-    ctx.quadraticCurveTo(185, 178, 492, 164);
+    ctx.moveTo(76, 14);
+    ctx.lineTo(176, 14);
+    ctx.quadraticCurveTo(186, 130, 188, 228);
+    ctx.quadraticCurveTo(128, 246, 76, 228);
+    ctx.quadraticCurveTo(84, 128, 76, 14);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -258,8 +230,8 @@ function createFallbackGiantTexture(kind) {
  * Build the curved organic oval mossy plateau top geometry.
  */
 function buildBackPlateauGeometry() {
-  const rx = GRID_COLS * 0.5 + 0.55;
-  const rz = GRID_ROWS * 0.5 + 0.55;
+  const rx = GRID_COLS * 0.5 + 0.52;
+  const rz = GRID_ROWS * 0.5 + 0.52;
 
   const positions = [];
   const uvs = [];
@@ -285,7 +257,7 @@ function buildBackPlateauGeometry() {
       const x = nx * rx * wobble;
       const z = nz * rz * wobble;
       let y = getBackSurfaceOffset(x, z);
-      if (ri === rings) y -= 0.24;
+      if (ri === rings) y -= 0.16;
 
       positions.push(x, y, z);
       uvs.push(0.5 + x / (GRID_COLS + 1.4), 0.5 + z / (GRID_ROWS + 1.4));
@@ -315,17 +287,18 @@ function buildBackPlateauGeometry() {
 }
 
 /**
- * Build a slim, organic mossy-earth lip skirt beneath the back plateau
- * so the 3D plateau blends seamlessly into the painted 2.5D giant_body.
+ * Build a thin, soft, sunlit mossy-sage rim beneath the back plateau
+ * so it blends organically into the dinosaur's mossy upper back ridge
+ * with NO harsh dark brown pancake lip.
  */
 function buildCliffSkirtGeometry() {
-  const rx = GRID_COLS * 0.5 + 0.52;
-  const rz = GRID_ROWS * 0.5 + 0.52;
+  const rx = GRID_COLS * 0.5 + 0.5;
+  const rz = GRID_ROWS * 0.5 + 0.5;
   const radials = 56;
   const levels = [
-    { scale: 1.0, yDrop: 0.14, v: 0.0 },
-    { scale: 1.015, yDrop: 0.58, v: 0.45 },
-    { scale: 0.94, yDrop: 1.25, v: 1.0 },
+    { scale: 1.0, yDrop: 0.08, v: 0.0 },
+    { scale: 0.99, yDrop: 0.32, v: 0.48 },
+    { scale: 0.91, yDrop: 0.66, v: 1.0 },
   ];
 
   const positions = [];
@@ -369,18 +342,17 @@ function buildCliffSkirtGeometry() {
 }
 
 /**
- * Create the hand-painted 2.5D Ghibli Onbu giant seamlessly combined
- * with the curved organic mossy 3D back plateau and rocky cliff rim.
+ * Create the seamless, zero-gap hand-painted 2.5D Ghibli giant dinosaur
+ * combined with the sunlit curved mossy 3D village back plateau.
  * @param {Record<string, any> | null} [spritePack]
  */
 export function createGiant3D(spritePack = null) {
   const gradientMap = createToonGradient();
 
   const baseColors = {
-    cliff: new THREE.Color('#7c8662'),
+    rim: new THREE.Color('#a8c474'),
     frontPlane: new THREE.Color('#ffffff'),
-    backPlane: new THREE.Color('#97a391'),
-    farLeg: new THREE.Color('#8f9b8a'),
+    farLeg: new THREE.Color('#86947c'),
   };
   const poisonTint = new THREE.Color('#b67cd6');
   const nightTint = new THREE.Color('#7f8eb8');
@@ -391,14 +363,18 @@ export function createGiant3D(spritePack = null) {
     color: new THREE.Color('#ffffff'),
     gradientMap,
   });
+  // Soft sunlit mossy-sage rim with subtle warm self-lit fill so it never turns dark brown
   const cliffMat = new THREE.MeshToonMaterial({
     map: backFallbackTex,
-    color: baseColors.cliff.clone(),
+    color: baseColors.rim.clone(),
+    emissive: new THREE.Color('#425728'),
+    emissiveIntensity: 0.34,
     gradientMap,
   });
 
-  const resolveTex = (pack, key) => {
+  const resolveTex = (pack, key, fallbackKey = null) => {
     if (pack && pack[key]) return pack[key];
+    if (fallbackKey && pack && pack[fallbackKey]) return pack[fallbackKey];
     return createFallbackGiantTexture(key);
   };
 
@@ -412,10 +388,8 @@ export function createGiant3D(spritePack = null) {
       depthWrite: true,
     });
 
-  const bodyFrontMat = makePainterlyMat(resolveTex(spritePack, 'giant_body'), baseColors.frontPlane);
-  const bodyBackMat = makePainterlyMat(resolveTex(spritePack, 'giant_body'), baseColors.backPlane);
+  const bodyFrontMat = makePainterlyMat(resolveTex(spritePack, 'giant_dino_body', 'giant_body'), baseColors.frontPlane);
   const headMat = makePainterlyMat(resolveTex(spritePack, 'giant_head'), baseColors.frontPlane);
-  const tailMat = makePainterlyMat(resolveTex(spritePack, 'giant_tail'), baseColors.frontPlane);
   const nearLegMat = makePainterlyMat(resolveTex(spritePack, 'giant_leg'), baseColors.frontPlane);
   const farLegMat = makePainterlyMat(resolveTex(spritePack, 'giant_leg'), baseColors.farLeg);
 
@@ -435,47 +409,46 @@ export function createGiant3D(spritePack = null) {
   backHitMesh.receiveShadow = true;
   villageAnchor.add(backHitMesh);
 
-  // 2. Slim, Textured Mossy-Earth Lip Skirt beneath plateau (blends organically into giant_body)
+  // 2. Thin, Soft Sunlit Mossy-Sage Rim beneath plateau (blends naturally into dinosaur's mossy ridge)
   const cliffGeo = buildCliffSkirtGeometry();
   const cliffMesh = new THREE.Mesh(cliffGeo, cliffMat);
   villageAnchor.add(cliffMesh);
 
-  // 3. Multi-layered Hand-Painted 2.5D Giant Torso / Belly
-  // Raised cleanly to hug the mossy plateau rim so back & painted torso read as one organic creature
-  const bodyFrontGeo = new THREE.PlaneGeometry(30.6, 11.6);
+  // 3. Single Seamless Giant Dinosaur Body Plane (tail + muscular torso + mossy back + long curved neck!)
+  // Measured directly against giant_dino_body.png (1024x512):
+  //   mossy back plateau: u=0.34..0.74, v=0.74..0.79 -> aligns with x=-11.7..+12.3, y=16.2..17.3 (hugs BACK_BASE_Y=16.0!)
+  //   rear hip socket:    u=0.42, v=0.30..0.55       -> x=-6.9, y=6.3..11.9
+  //   front shoulder:     u=0.68, v=0.30..0.52       -> x=+8.7, y=6.3..11.2
+  //   neck cut tip:       u=0.955, v=0.88            -> x=+25.2, y=+19.35
+  const BODY_W = 60.0;
+  const BODY_H = 22.5;
+  const BODY_Z = 6.0;
+  const bodyFrontGeo = new THREE.PlaneGeometry(BODY_W, BODY_H);
   const bodyFrontMesh = new THREE.Mesh(bodyFrontGeo, bodyFrontMat);
-  bodyFrontMesh.position.set(-0.3, 4.35, 5.85);
-  bodyFrontMesh.rotation.x = -0.05;
+  bodyFrontMesh.position.set(-2.1, 10.8, BODY_Z);
   bodyGroup.add(bodyFrontMesh);
 
-  // Secondary rear parallax torso silhouette for depth when viewing from 3/4 angles
-  const bodyBackGeo = new THREE.PlaneGeometry(28.5, 11.0);
-  const bodyBackMesh = new THREE.Mesh(bodyBackGeo, bodyBackMat);
-  bodyBackMesh.position.set(-0.7, 4.45, -4.6);
-  bodyGroup.add(bodyBackMesh);
-
-  // 4. Four Animated Hand-Painted Walking Legs (depth-tinted back legs + stride phase)
+  // 4. Four Animated Dinosaur Pillar Legs deeply tucked into shoulder & hip sockets (ZERO detachment!)
+  // Near legs sit just in front of bodyFrontMesh; far legs sit behind body, slightly darker for 2.5D depth.
   const legDefs = [
-    { name: 'FR', x: 7.8, z: 6.75, phase: 0.0, isBack: false, front: 1 },
-    { name: 'BR', x: -7.8, z: 6.55, phase: Math.PI + 0.45, isBack: false, front: -1 },
-    { name: 'FL', x: 6.2, z: -3.9, phase: Math.PI, isBack: true, front: 1 },
-    { name: 'BL', x: -9.2, z: -3.9, phase: 0.45, isBack: true, front: -1 },
+    { name: 'FR', x: 8.6, y: 8.55, z: BODY_Z + 0.42, phase: 0.0, isBack: false, front: 1 },
+    { name: 'BR', x: -7.0, y: 8.65, z: BODY_Z + 0.34, phase: Math.PI + 0.45, isBack: false, front: -1 },
+    { name: 'FL', x: 6.8, y: 8.45, z: -3.2, phase: Math.PI, isBack: true, front: 1 },
+    { name: 'BL', x: -8.8, y: 8.55, z: -3.2, phase: 0.45, isBack: true, front: -1 },
   ];
 
-  // Pivot near top of leg so hip swing feels grounded and heavy
-  const legGeo = new THREE.PlaneGeometry(5.9, 6.5);
-  legGeo.translate(0, -2.6, 0);
+  // Pivot right inside the upper thigh/shoulder joint so top of leg stays ~3 units deep inside body while swinging
+  const legGeo = new THREE.PlaneGeometry(9.6, 9.6);
+  legGeo.translate(0, -3.9, 0);
 
-  const hipBaseY = 5.05;
   const legs = [];
   for (const def of legDefs) {
     const hipPivot = new THREE.Group();
-    hipPivot.position.set(def.x, hipBaseY, def.z);
+    hipPivot.position.set(def.x, def.y, def.z);
     bodyGroup.add(hipPivot);
 
     const legMesh = new THREE.Mesh(legGeo, def.isBack ? farLegMat : nearLegMat);
     if (def.front < 0) {
-      // Subtle width variation on hind legs for organic silhouette
       legMesh.scale.set(1.06, 1.0, 1);
     }
     hipPivot.add(legMesh);
@@ -487,46 +460,36 @@ export function createGiant3D(spritePack = null) {
     });
   }
 
-  // 5. Swaying Hand-Painted Mossy Tail
-  const tailPivot = new THREE.Group();
-  tailPivot.position.set(-12.4, BACK_BASE_Y - 2.35, 2.2);
-  bodyGroup.add(tailPivot);
-
-  const tailGeo = new THREE.PlaneGeometry(15.6, 7.8);
-  tailGeo.translate(-6.7, -0.35, 0);
-  const tailMesh = new THREE.Mesh(tailGeo, tailMat);
-  tailPivot.add(tailMesh);
-
-  // 6. Expressive Hand-Painted Giant Head (clearly visible on the right of the village!)
+  // 5. Expressive Seamless Dinosaur Head anchored directly onto the neck tip with generous overlap!
+  // Pivots right around (23.5, 18.2) in the upper neck so nodding/eating/sleeping NEVER shows a gap.
   const neckPivot = new THREE.Group();
-  neckPivot.position.set(12.2, BACK_BASE_Y - 1.35, 2.2);
+  neckPivot.position.set(23.5, 18.2, BODY_Z + 0.22);
   bodyGroup.add(neckPivot);
 
   const headPivot = new THREE.Group();
-  headPivot.position.set(3.8, 1.45, 0.25);
   neckPivot.add(headPivot);
 
-  const headGeo = new THREE.PlaneGeometry(12.8, 12.8);
-  headGeo.translate(0.7, 0.25, 0);
+  const HEAD_SIZE = 12.2;
+  const headGeo = new THREE.PlaneGeometry(HEAD_SIZE, HEAD_SIZE);
+  // Align giant_head.png tapered neck-base stub directly onto the neck pivot origin (0, 0, 0)
+  headGeo.translate(4.15, 2.05, 0);
   const headMesh = new THREE.Mesh(headGeo, headMat);
-  headMesh.rotation.y = 0.08;
-  headMesh.rotation.x = -0.05;
   headPivot.add(headMesh);
 
-  // Generous invisible raycast target for clicking head to pet the giant!
+  // Generous invisible raycast target over the dinosaur's head for petting!
   const headHitMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(5.2, 10, 8),
+    new THREE.SphereGeometry(4.8, 10, 8),
     new THREE.MeshBasicMaterial({ visible: false })
   );
-  headHitMesh.position.set(0.9, 0.25, 0);
+  headHitMesh.position.set(4.4, 2.3, 0);
   headHitMesh.name = 'GiantHeadHit';
   headPivot.add(headHitMesh);
 
-  // 7. Ground Dust Puffs on Footfalls (1 InstancedMesh draw call)
+  // 6. Ground Dust Puffs on Footfalls (1 InstancedMesh draw call)
   const MAX_DUST = 24;
-  const dustGeo = new THREE.SphereGeometry(0.78, 8, 6);
+  const dustGeo = new THREE.SphereGeometry(0.95, 8, 6);
   const dustMat = new THREE.MeshToonMaterial({
-    color: '#e8d9be',
+    color: '#f2e4c6',
     gradientMap,
     transparent: true,
     opacity: 0.72,
@@ -548,15 +511,15 @@ export function createGiant3D(spritePack = null) {
       const idx = dustCursor % MAX_DUST;
       dustCursor++;
       dustPool[idx] = {
-        x: x + (Math.random() - 0.5) * 1.1,
-        y: 0.35 + Math.random() * 0.25,
-        z: z + (Math.random() - 0.5) * 1.1,
-        vx: -2.2 - Math.random() * 1.4,
-        vy: 0.55 + Math.random() * 0.5,
+        x: x + (Math.random() - 0.5) * 1.4,
+        y: 0.45 + Math.random() * 0.3,
+        z: z + (Math.random() - 0.5) * 1.2,
+        vx: -2.4 - Math.random() * 1.5,
+        vy: 0.6 + Math.random() * 0.55,
         vz: (Math.random() - 0.5) * 0.8,
         life: 0,
         maxLife: 0.95 + Math.random() * 0.45,
-        scale: (0.72 + Math.random() * 0.45) * strength,
+        scale: (0.78 + Math.random() * 0.48) * strength,
       };
     }
   }
@@ -583,19 +546,16 @@ export function createGiant3D(spritePack = null) {
   function setSpritePack(pack) {
     if (!pack) return;
     if (pack.back_terrain) setBackTexture(pack.back_terrain);
-    if (pack.giant_body) {
-      bodyFrontMat.map = pack.giant_body;
-      bodyBackMat.map = pack.giant_body;
+    if (pack.giant_dino_body) {
+      bodyFrontMat.map = pack.giant_dino_body;
       bodyFrontMat.needsUpdate = true;
-      bodyBackMat.needsUpdate = true;
+    } else if (pack.giant_body) {
+      bodyFrontMat.map = pack.giant_body;
+      bodyFrontMat.needsUpdate = true;
     }
     if (pack.giant_head) {
       headMat.map = pack.giant_head;
       headMat.needsUpdate = true;
-    }
-    if (pack.giant_tail) {
-      tailMat.map = pack.giant_tail;
-      tailMat.needsUpdate = true;
     }
     if (pack.giant_leg) {
       nearLegMat.map = pack.giant_leg;
@@ -610,7 +570,7 @@ export function createGiant3D(spritePack = null) {
   }
 
   function getHeadWorldPos(outVec = new THREE.Vector3()) {
-    headPivot.getWorldPosition(outVec);
+    headHitMesh.getWorldPosition(outVec);
     return outVec;
   }
 
@@ -639,36 +599,34 @@ export function createGiant3D(spritePack = null) {
     tmpDayColor.copy(baseColors.frontPlane).lerp(nightTint, nightAmt).lerp(poisonTint, poisonBlend * 0.52);
     bodyFrontMat.color.copy(tmpDayColor);
     headMat.color.copy(tmpDayColor);
-    tailMat.color.copy(tmpDayColor);
     nearLegMat.color.copy(tmpDayColor);
 
-    bodyBackMat.color.copy(baseColors.backPlane).lerp(nightTint, nightAmt).lerp(poisonTint, poisonBlend * 0.5);
     farLegMat.color.copy(baseColors.farLeg).lerp(nightTint, nightAmt).lerp(poisonTint, poisonBlend * 0.5);
 
-    cliffMat.color.copy(baseColors.cliff).lerp(poisonTint, poisonBlend * 0.42);
+    cliffMat.color.copy(baseColors.rim).lerp(poisonTint, poisonBlend * 0.38);
     backMat.color.set('#ffffff').lerp(tmpColor.set('#c498d8'), poisonBlend * 0.36);
 
-    // Body bob, breathing, sleep drop, angry shake
-    const strideBob = Math.sin(walkPhase * 2) * (0.26 + sprintBlend * 0.16) * (1 - sleepBlend);
-    const breathBob = Math.sin(nowSec * 1.4) * 0.11;
+    // Body bob, gentle breathing, sleep drop, angry shake
+    const strideBob = Math.sin(walkPhase * 2) * (0.28 + sprintBlend * 0.18) * (1 - sleepBlend);
+    const breathBob = Math.sin(nowSec * 1.4) * 0.12;
     const shakeRoll = (g.shakeTimer || 0) > 0 ? Math.sin(nowSec * 38) * 0.08 * Math.min(1, g.shakeTimer) : 0;
 
-    bodyGroup.position.y = strideBob + breathBob - sleepBlend * 3.1;
-    bodyGroup.rotation.z = Math.sin(walkPhase) * 0.016 * (1 - sleepBlend) - sprintBlend * 0.04;
-    bodyGroup.rotation.x = Math.cos(walkPhase) * 0.012 * (1 - sleepBlend) + shakeRoll;
+    bodyGroup.position.y = strideBob + breathBob - sleepBlend * 4.8;
+    bodyGroup.rotation.z = Math.sin(walkPhase) * 0.014 * (1 - sleepBlend) - sprintBlend * 0.035;
+    bodyGroup.rotation.x = Math.cos(walkPhase) * 0.01 * (1 - sleepBlend) + shakeRoll;
 
-    // 4 Animated Walking Legs + Footfall Dust Puffs
-    const strideAmp = (0.3 + sprintBlend * 0.16) * (1 - sleepBlend);
+    // 4 Animated Walking Legs (pivoting deeply inside hip/shoulder sockets so they NEVER detach!)
+    const strideAmp = (0.24 + sprintBlend * 0.14) * (1 - sleepBlend);
     for (const leg of legs) {
       const p = walkPhase + leg.def.phase;
       const sinP = Math.sin(p);
       const cosP = Math.cos(p);
 
       const swing = sinP * strideAmp;
-      const lift = Math.max(0, -cosP) * (0.58 + sprintBlend * 0.22) * (1 - sleepBlend);
+      const lift = Math.max(0, -cosP) * (0.62 + sprintBlend * 0.25) * (1 - sleepBlend);
 
-      leg.hipPivot.rotation.z = swing + sleepBlend * (leg.def.front > 0 ? 0.62 : -0.58);
-      leg.hipPivot.position.y = hipBaseY + lift + sleepBlend * 1.85;
+      leg.hipPivot.rotation.z = swing + sleepBlend * (leg.def.front > 0 ? 0.55 : -0.52);
+      leg.hipPivot.position.y = leg.def.y + lift + sleepBlend * 2.4;
 
       // Spawn dust puff when foot plants down
       if (!isLying && (state.speed || 0) > 0 && leg.prevCos < 0.7 && cosP >= 0.7) {
@@ -698,33 +656,23 @@ export function createGiant3D(spritePack = null) {
     dustInstanced.count = activeDust;
     if (activeDust > 0) dustInstanced.instanceMatrix.needsUpdate = true;
 
-    // Smooth swaying tail
-    const tailAmp = 0.11 * (1 - sleepBlend * 0.65);
-    tailPivot.rotation.z = Math.sin(nowSec * 1.35 + walkPhase * 0.4) * tailAmp - sleepBlend * 0.14;
-    tailPivot.rotation.y = Math.sin(nowSec * 0.95) * 0.08 * (1 - sleepBlend * 0.6);
-
-    // Expressive head poses: walking nod, sleeping dip, eating chew, sprint lean, happy pet bob
+    // Expressive head poses pivoting cleanly around the neck joint (NEVER separates!)
     const petActive = (state.petHearts || 0) > 0;
-    const petHappy = petActive ? Math.sin(nowSec * 9.5) * 0.075 : 0;
-    const eatDip = eatBlend * (-0.42 + Math.sin(nowSec * 6.5) * 0.09);
-    const sleepNeck = sleepBlend * -0.34;
-    const angryHeadShake = (g.shakeTimer || 0) > 0 ? Math.sin(nowSec * 32) * 0.11 * Math.min(1, g.shakeTimer) : 0;
+    const petHappy = petActive ? Math.sin(nowSec * 9.5) * 0.07 : 0;
+    const eatDip = eatBlend * (-0.34 + Math.sin(nowSec * 6.5) * 0.08);
+    const sleepNeck = sleepBlend * -0.26;
+    const angryHeadShake = (g.shakeTimer || 0) > 0 ? Math.sin(nowSec * 32) * 0.1 * Math.min(1, g.shakeTimer) : 0;
 
     neckPivot.rotation.z =
-      Math.sin(walkPhase) * 0.048 * (1 - sleepBlend) +
-      Math.sin(nowSec * 1.15) * 0.025 +
+      Math.sin(walkPhase) * 0.036 * (1 - sleepBlend) +
+      Math.sin(nowSec * 1.15) * 0.02 +
       eatDip +
       sleepNeck +
-      sprintBlend * -0.12;
-    neckPivot.rotation.y = Math.sin(nowSec * 0.6) * 0.05 * (1 - sleepBlend);
-
-    headPivot.rotation.z =
-      -neckPivot.rotation.z * 0.35 +
+      sprintBlend * -0.1 +
       petHappy +
-      angryHeadShake +
-      eatBlend * Math.sin(nowSec * 8.0) * 0.07;
+      angryHeadShake;
 
-    const headScale = 1 + (petActive ? Math.sin(nowSec * 9.5) * 0.022 : 0) + Math.sin(nowSec * 1.4) * 0.008;
+    const headScale = 1 + (petActive ? Math.sin(nowSec * 9.5) * 0.02 : 0) + Math.sin(nowSec * 1.4) * 0.006;
     headMesh.scale.set(headScale, headScale, 1);
   }
 

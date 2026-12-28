@@ -24,18 +24,22 @@ export const SPRITE_KEYS = Object.freeze([
   'villager',
   'giant_head',
   'giant_body',
+  'giant_dino_body',
   'giant_leg',
   'giant_tail',
   'bg_vista',
+  'bg_ground',
 ]);
 
 export const SPRITE_DIMENSIONS = Object.freeze({
   back_terrain: [512, 512],
   giant_head: [512, 512],
   giant_body: [512, 256],
+  giant_dino_body: [1024, 512],
   giant_leg: [256, 256],
   giant_tail: [512, 256],
   bg_vista: [1024, 512],
+  bg_ground: [512, 512],
 });
 
 export const BUILDING_SPRITE_MAP = Object.freeze({
@@ -96,11 +100,13 @@ const FALLBACK_PALETTE = {
   mushroom: ['#cf9246', '#e8d7b2', '#875b2c'],
   spore: ['#8a46b8', '#c66ef0', '#4d2273'],
   villager: ['#d9b86c', '#6c9658', '#6b4b32'],
-  giant_head: ['#7e9458', '#d9ceb2', '#5c7a3b'],
-  giant_body: ['#6f854d', '#8c7654', '#567338'],
-  giant_leg: ['#738553', '#8c7d61', '#546e38'],
-  giant_tail: ['#768c50', '#8c7756', '#567338'],
-  bg_vista: ['#8ab9d4', '#f4e6c8', '#7d9e8a'],
+  giant_head: ['#8f9e52', '#e8dec2', '#64823d'],
+  giant_body: ['#88964e', '#a3895a', '#64823d'],
+  giant_dino_body: ['#939e52', '#b3955c', '#698a3f'],
+  giant_leg: ['#8c9952', '#a89468', '#62803c'],
+  giant_tail: ['#8b9950', '#a68d5e', '#62803c'],
+  bg_vista: ['#5fc0c8', '#fbe5b8', '#c87e5c'],
+  bg_ground: ['#9bb86b', '#d9b56c', '#cf8d63'],
 };
 
 function createFallbackCanvas(key) {
@@ -114,7 +120,7 @@ function createFallbackCanvas(key) {
 
   const [c1, c2, c3] = FALLBACK_PALETTE[key] || ['#9c8462', '#c8b38f', '#523b28'];
 
-  if (key === 'back_terrain') {
+  if (key === 'back_terrain' || key === 'bg_ground') {
     ctx.fillStyle = c1;
     ctx.fillRect(0, 0, width, height);
     for (let i = 0; i < 40; i++) {
@@ -169,15 +175,32 @@ function createFallbackCanvas(key) {
     ctx.beginPath();
     ctx.arc(width * 0.62, height * 0.48, size * 0.04, 0, Math.PI * 2);
     ctx.fill();
-  } else if (key === 'giant_body') {
+  } else if (key === 'giant_body' || key === 'giant_dino_body') {
     ctx.fillStyle = c1;
     ctx.beginPath();
-    ctx.ellipse(width * 0.5, height * 0.5, width * 0.42, height * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(width * 0.5, height * 0.54, width * 0.34, height * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    if (key === 'giant_dino_body') {
+      ctx.beginPath();
+      ctx.moveTo(width * 0.22, height * 0.5);
+      ctx.quadraticCurveTo(width * 0.06, height * 0.62, width * 0.08, height * 0.78);
+      ctx.quadraticCurveTo(width * 0.16, height * 0.7, width * 0.28, height * 0.64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(width * 0.72, height * 0.44);
+      ctx.quadraticCurveTo(width * 0.86, height * 0.28, width * 0.94, height * 0.18);
+      ctx.lineTo(width * 0.96, height * 0.28);
+      ctx.quadraticCurveTo(width * 0.86, height * 0.48, width * 0.74, height * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.fillStyle = c3;
     ctx.beginPath();
-    ctx.ellipse(width * 0.5, height * 0.32, width * 0.36, height * 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(width * 0.5, height * 0.34, width * 0.28, height * 0.12, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (key === 'giant_leg') {
     ctx.fillStyle = c1;
@@ -286,7 +309,7 @@ export function loadSpritePack(THREE, basePath = './assets/sprites') {
     tex.magFilter = THREE.LinearFilter;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
 
-    if (key === 'back_terrain') {
+    if (key === 'back_terrain' || key === 'bg_ground') {
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.anisotropy = 4;

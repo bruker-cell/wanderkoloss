@@ -380,14 +380,14 @@ export class Renderer3D {
     this.webgl.toneMappingExposure = 1.07;
     this.webgl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    // 2. Scene, Subtle Sunlit Fog & Perspective Camera
+    // 2. Scene, Warm Golden Atmospheric Fog (melts sunlit ground into bg_vista mountains) & Perspective Camera
     this.scene = new THREE.Scene();
-    this.fog = new THREE.FogExp2('#dde8d4', 0.0031);
+    this.fog = new THREE.Fog('#efe2be', 72, 195);
     this.scene.fog = this.fog;
 
-    this.cam3d = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 440);
-    this.cam3d.position.set(2, 22, 30);
-    this.cam3d.lookAt(2, BACK_BASE_Y, 0);
+    this.cam3d = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 500);
+    this.cam3d.position.set(3, 28, 36);
+    this.cam3d.lookAt(3, BACK_BASE_Y, 0);
 
     // Raycaster & scratch math objects (zero per-frame allocations)
     this.raycaster = new THREE.Raycaster();
@@ -399,18 +399,18 @@ export class Renderer3D {
     this._euler = new THREE.Euler(0, 0, 0, 'YXZ');
     this._color = new THREE.Color();
     this._colorB = new THREE.Color();
-    this._camTarget = new THREE.Vector3(2, BACK_BASE_Y + 0.5, 0);
+    this._camTarget = new THREE.Vector3(3, BACK_BASE_Y, 0);
 
-    // 3. Warm Studio-Ghibli Lighting
-    this.hemiLight = new THREE.HemisphereLight('#dcf0f7', '#758550', 1.12);
+    // 3. Warm Luminous Studio-Ghibli Lighting
+    this.hemiLight = new THREE.HemisphereLight('#e4f7fb', '#9ab06e', 1.18);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff3d6', 1.42);
-    this.sunLight.position.set(36, 48, 28);
+    this.sunLight = new THREE.DirectionalLight('#fff5db', 1.46);
+    this.sunLight.position.set(36, 52, 28);
     this.scene.add(this.sunLight);
 
-    this.rimLight = new THREE.DirectionalLight('#b9dce8', 0.36);
-    this.rimLight.position.set(-28, 18, -32);
+    this.rimLight = new THREE.DirectionalLight('#c4e8f2', 0.38);
+    this.rimLight.position.set(-28, 22, -32);
     this.scene.add(this.rimLight);
 
     // 4. Load Ghibli 2D Sprite Pack (village + giant + bg_vista) upfront
@@ -455,23 +455,32 @@ export class Renderer3D {
     this.skyDome.renderOrder = -10;
     this.scene.add(this.skyDome);
 
-    // Glowing Sun / Moon disc
+    // Luminous Golden Sunlight Glow disc (casts warm Ghibli atmospheric bloom)
     const sunCanvas = document.createElement('canvas');
-    sunCanvas.width = 64;
-    sunCanvas.height = 64;
+    sunCanvas.width = 128;
+    sunCanvas.height = 128;
     const sctx = sunCanvas.getContext('2d');
-    const sg = sctx.createRadialGradient(32, 32, 6, 32, 32, 30);
-    sg.addColorStop(0, 'rgba(255, 252, 232, 1)');
-    sg.addColorStop(0.45, 'rgba(255, 238, 184, 0.85)');
-    sg.addColorStop(1, 'rgba(255, 224, 150, 0)');
+    const sg = sctx.createRadialGradient(64, 64, 8, 64, 64, 62);
+    sg.addColorStop(0, 'rgba(255, 253, 236, 0.96)');
+    sg.addColorStop(0.28, 'rgba(255, 240, 190, 0.72)');
+    sg.addColorStop(0.62, 'rgba(255, 224, 152, 0.24)');
+    sg.addColorStop(1, 'rgba(255, 218, 140, 0)');
     sctx.fillStyle = sg;
-    sctx.fillRect(0, 0, 64, 64);
+    sctx.fillRect(0, 0, 128, 128);
     const sunTex = new THREE.CanvasTexture(sunCanvas);
     sunTex.colorSpace = THREE.SRGBColorSpace;
     this.sunSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false })
+      new THREE.SpriteMaterial({
+        map: sunTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        opacity: 0.76,
+        fog: false,
+        depthWrite: false,
+      })
     );
-    this.sunSprite.scale.set(28, 28, 1);
+    this.sunSprite.scale.set(58, 58, 1);
+    this.sunSprite.renderOrder = -4;
     this.scene.add(this.sunSprite);
 
     // Night stars (1 draw call)
@@ -506,62 +515,87 @@ export class Renderer3D {
     this._lastSkyKey = key;
 
     const sunAngle = (tod - 0.25) * Math.PI * 2;
-    const daylight = clamp(Math.sin(sunAngle) * 0.85 + 0.55, 0.16, 1.0);
+    const daylight = clamp(Math.sin(sunAngle) * 0.85 + 0.58, 0.2, 1.0);
     const sunset = clamp(1 - Math.abs(Math.sin(sunAngle)) * 2.6, 0, 1);
 
-    const topCol = new THREE.Color(biome.skyTop);
-    const midCol = new THREE.Color(biome.skyMid);
-    const botCol = new THREE.Color(biome.skyBottom);
+    // Blend biome sky with luminous bg_vista turquoise-to-golden-cream palette
+    const topCol = new THREE.Color('#77d5e1').lerp(new THREE.Color(biome.skyTop || '#77d5e1'), 0.28);
+    const midCol = new THREE.Color('#d2eadc').lerp(new THREE.Color(biome.skyMid || '#d2eadc'), 0.28);
+    const botCol = new THREE.Color('#f2e5bd').lerp(new THREE.Color(biome.skyBottom || '#f2e5bd'), 0.28);
     const nightTop = new THREE.Color('#1d2742');
     const nightBot = new THREE.Color('#394366');
-    const sunsetWarm = new THREE.Color('#e89964');
+    const sunsetWarm = new THREE.Color('#f0a268');
 
     if (weatherType === 'rain') {
-      topCol.lerp(this._color.set('#6a7e92'), 0.35);
-      botCol.lerp(this._color.set('#9cadb8'), 0.35);
+      topCol.lerp(this._color.set('#7a92a6'), 0.34);
+      botCol.lerp(this._color.set('#b4c4cc'), 0.34);
     } else if (weatherType === 'pollen_storm') {
-      midCol.lerp(this._color.set('#a884c4'), 0.28);
-      botCol.lerp(this._color.set('#c4a4d6'), 0.25);
+      midCol.lerp(this._color.set('#b492cc'), 0.28);
+      botCol.lerp(this._color.set('#d2b4e0'), 0.24);
     } else if (weatherType === 'heatwave') {
-      botCol.lerp(this._color.set('#f5d59c'), 0.28);
+      botCol.lerp(this._color.set('#fae0a8'), 0.28);
     }
 
     topCol.lerp(nightTop, 1 - daylight);
-    midCol.lerp(sunsetWarm, sunset * 0.32).lerp(nightTop, (1 - daylight) * 0.85);
-    botCol.lerp(sunsetWarm, sunset * 0.45).lerp(nightBot, (1 - daylight) * 0.78);
+    midCol.lerp(sunsetWarm, sunset * 0.3).lerp(nightTop, (1 - daylight) * 0.82);
+    botCol.lerp(sunsetWarm, sunset * 0.4).lerp(nightBot, (1 - daylight) * 0.74);
 
     const ctx = this._skyCtx;
     const grad = ctx.createLinearGradient(0, 0, 0, 64);
     grad.addColorStop(0.0, `#${topCol.getHexString()}`);
-    grad.addColorStop(0.36, `#${midCol.getHexString()}`);
-    grad.addColorStop(0.55, `#${botCol.getHexString()}`);
+    grad.addColorStop(0.38, `#${midCol.getHexString()}`);
+    grad.addColorStop(0.58, `#${botCol.getHexString()}`);
     grad.addColorStop(1.0, `#${botCol.getHexString()}`);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 4, 64);
     this._skyTex.needsUpdate = true;
 
+    // Warm golden atmospheric horizon fog melts bg_ground seamlessly into bg_vista mountains
     this.fog.color.copy(botCol);
-    this.hemiLight.intensity = lerp(0.55, 1.15, daylight);
-    this.sunLight.intensity = lerp(0.45, 1.44, daylight);
-    this.sunLight.color.set('#fff3d6').lerp(sunsetWarm, sunset * 0.45);
+    this.hemiLight.intensity = lerp(0.62, 1.2, daylight);
+    this.sunLight.intensity = lerp(0.5, 1.48, daylight);
+    this.sunLight.color.set('#fff5db').lerp(sunsetWarm, sunset * 0.42);
     this.starMat.opacity = clamp((0.36 - daylight) * 2.8, 0, 0.9);
+    if (this.sunSprite) {
+      this.sunSprite.material.opacity = lerp(0.18, 0.78, daylight);
+    }
 
     // Harmonize painted Ghibli mountain vista with daylight, sunset & weather
     if (this.bgVistaMat) {
       this.bgVistaMat.color
         .set('#ffffff')
-        .lerp(sunsetWarm, sunset * 0.24)
-        .lerp(nightBot, (1 - daylight) * 0.68);
+        .lerp(sunsetWarm, sunset * 0.2)
+        .lerp(nightBot, (1 - daylight) * 0.62);
       if (weatherType === 'rain') {
-        this.bgVistaMat.color.lerp(this._color.set('#96aab8'), 0.28);
+        this.bgVistaMat.color.lerp(this._color.set('#a0b4c2'), 0.26);
       } else if (weatherType === 'pollen_storm') {
-        this.bgVistaMat.color.lerp(this._color.set('#c29ad8'), 0.22);
+        this.bgVistaMat.color.lerp(this._color.set('#caa4de'), 0.2);
+      }
+    }
+
+    // Keep sunlit bg_ground bright, warm & harmonious (never dark muddy green!)
+    if (this.groundMat) {
+      const groundTarget = this._color.set('#ffffff');
+      if (biome.id === 'desert') groundTarget.set('#f5d8a8');
+      else if (biome.id === 'jungle') groundTarget.set('#dce8c4');
+      else if (biome.id === 'mountains') groundTarget.set('#dfe8e4');
+      else if (biome.id === 'ruins') groundTarget.set('#e0d8c8');
+      this.groundMat.color
+        .copy(groundTarget)
+        .lerp(sunsetWarm, sunset * 0.2)
+        .lerp(nightBot, (1 - daylight) * 0.56);
+      if (weatherType === 'rain') {
+        this.groundMat.color.lerp(this._colorB.set('#9cb0ba'), 0.24);
+      } else if (weatherType === 'pollen_storm') {
+        this.groundMat.color.lerp(this._colorB.set('#cca8de'), 0.2);
       }
     }
   }
 
   _initLandscape() {
     // 1. Wide painted Ghibli Mountain & Sky Vista panorama (1 draw call)
+    // Positioned so turquoise-to-gold sky, cumulus clouds & terracotta/sage mountains
+    // shine beautifully in BOTH default village view AND zoomed-out full-dino view!
     const vistaTex = this.spritePack.bg_vista || createFallbackVistaTexture();
     this.bgVistaMat = new THREE.MeshBasicMaterial({
       map: vistaTex,
@@ -569,23 +603,28 @@ export class Renderer3D {
       fog: false,
       depthWrite: false,
     });
-    const vistaGeo = new THREE.PlaneGeometry(340, 140);
+    const vistaGeo = new THREE.PlaneGeometry(420, 68);
     this.bgVistaMesh = new THREE.Mesh(vistaGeo, this.bgVistaMat);
-    this.bgVistaMesh.position.set(0, 62, -130);
+    this.bgVistaMesh.position.set(0, 32, -155);
     this.bgVistaMesh.renderOrder = -5;
     this.scene.add(this.bgVistaMesh);
 
-    // 2. Wide scrolling valley floor at y = 0 (kept shallower in Z so it meets bg_vista horizon cleanly)
-    this.groundTex = createValleyGroundTexture();
-    this.groundMat = new THREE.MeshToonMaterial({
-      color: '#4e6b4f',
+    // 2. Bright, warm, sunlit painted valley floor using bg_ground (RepeatWrapping, scrolls with state.distance)
+    // Ends right in front of bgVistaMesh (z=-154) bathed in golden horizon fog so it melts seamlessly into the mountains!
+    this.groundTex = this.spritePack.bg_ground || createValleyGroundTexture();
+    this.groundTex.wrapS = THREE.RepeatWrapping;
+    this.groundTex.wrapT = THREE.RepeatWrapping;
+    this.groundTex.repeat.set(18, 9);
+    this.groundTex.anisotropy = 4;
+    this.groundMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffffff'),
       map: this.groundTex,
-      gradientMap: this.toonGrad,
+      fog: true,
     });
-    const groundGeo = new THREE.PlaneGeometry(420, 175);
+    const groundGeo = new THREE.PlaneGeometry(480, 220);
     groundGeo.rotateX(-Math.PI * 0.5);
     this.groundMesh = new THREE.Mesh(groundGeo, this.groundMat);
-    this.groundMesh.position.set(0, -0.05, -24);
+    this.groundMesh.position.set(0, -0.05, -44);
     this.scene.add(this.groundMesh);
 
     this.ridges = [];
@@ -595,10 +634,10 @@ export class Renderer3D {
     // 16 fluffy layered Ghibli cumulus cloud clusters rendered in 1 InstancedMesh draw call
     const puffGeo = new THREE.SphereGeometry(1, 10, 8);
     this.cloudMat = new THREE.MeshToonMaterial({
-      color: '#fcf7ea',
+      color: '#fffdf4',
       gradientMap: this.toonGrad,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.88,
     });
     this.cloudClusters = [];
     let totalPuffs = 0;
@@ -608,20 +647,20 @@ export class Renderer3D {
       const puffs = [];
       for (let p = 0; p < puffCount; p++) {
         puffs.push({
-          ox: (p - (puffCount - 1) * 0.5) * (2.7 + (i % 2) * 0.7),
-          oy: (p % 2 === 0 ? 0.52 : -0.22) + (p === 1 ? 0.75 : 0),
+          ox: (p - (puffCount - 1) * 0.5) * (2.9 + (i % 2) * 0.75),
+          oy: (p % 2 === 0 ? 0.55 : -0.2) + (p === 1 ? 0.8 : 0),
           oz: (p % 2 - 0.5) * 1.1,
-          sx: 3.1 + (p === 1 ? 1.4 : 0) + (i % 3) * 0.5,
-          sy: 1.7 + (p === 1 ? 0.72 : 0),
-          sz: 2.2 + (i % 2) * 0.6,
+          sx: 3.4 + (p === 1 ? 1.5 : 0) + (i % 3) * 0.55,
+          sy: 1.8 + (p === 1 ? 0.78 : 0),
+          sz: 2.3 + (i % 2) * 0.6,
         });
       }
       totalPuffs += puffCount;
       this.cloudClusters.push({
-        x: -120 + (i / 16) * 240 + (Math.random() - 0.5) * 10,
-        y: 14.0 + (i % 5) * 3.4,
-        z: -34 - (i % 4) * 24,
-        speed: 0.52 + (i % 4) * 0.24,
+        x: -135 + (i / 16) * 270 + (Math.random() - 0.5) * 12,
+        y: 26.0 + (i % 5) * 3.8,
+        z: -50 - (i % 4) * 22,
+        speed: 0.48 + (i % 4) * 0.22,
         puffs,
       });
     }
@@ -801,9 +840,9 @@ export class Renderer3D {
     this.wxParticles = [];
     for (let i = 0; i < wxCount; i++) {
       this.wxParticles.push({
-        x: (Math.random() - 0.5) * 48,
-        y: 3 + Math.random() * 17,
-        z: (Math.random() - 0.5) * 28,
+        x: (Math.random() - 0.5) * 54,
+        y: 6 + Math.random() * 20,
+        z: (Math.random() - 0.5) * 30,
         speed: 0.65 + Math.random() * 1.1,
         phase: Math.random() * Math.PI * 2,
       });
@@ -898,21 +937,21 @@ export class Renderer3D {
     const isPortrait = this.height > this.width;
 
     // True Steam Gameplay Camera:
-    // zNorm = 0.0 (zoom 0.42): Epic side-view of whole walking giant, legs, tail, bg_vista & clouds
-    // zNorm = 0.44 (zoom 1.05 default): Crisp elevated 3/4 view of village (~1.4x larger) + giant head on right
+    // zNorm = 0.0 (zoom 0.42): Epic side-view of whole seamless dinosaur, 4 legs, tail, sunlit valley & bg_vista
+    // zNorm = 0.44 (zoom 1.05 default): Crisp elevated 3/4 view of village + friendly dino head on right + Ghibli vista
     // zNorm = 1.0 (zoom 1.85): Close-up village management view
-    const tDist = Math.pow(zNorm, 0.92);
-    const tElev = Math.pow(zNorm, 0.85);
-    const dist = lerp(isPortrait ? 58 : 53, 14.5, tDist);
-    const elev = lerp(0.16, 0.78, tElev); // ~9 deg epic side-view -> ~27 deg Steam default -> ~45 deg close-up
-    const azimuth = lerp(0.06, 0.03, zNorm);
+    const tDist = Math.pow(zNorm, 0.72);
+    const tElev = Math.pow(zNorm, 1.85);
+    const dist = lerp(isPortrait ? 78 : 66, 15.5, tDist);
+    const elev = lerp(0.14, 0.68, tElev); // ~8 deg epic side-view -> ~14.8 deg scenic village+vista default -> ~39 deg close-up
+    const azimuth = lerp(0.05, 0.03, zNorm);
 
-    // Frame village center-left with giant's hand-painted head clearly visible on the right!
-    const baseOffsetX = lerp(isPortrait ? 1.4 : 2.5, 0.0, Math.pow(zNorm, 1.35));
-    const targetX = clamp(baseOffsetX - (cam.x || 0) * 0.025, -13.5, 18.0);
+    // Frame village center-left with dinosaur's friendly head clearly visible on the right!
+    const baseOffsetX = lerp(isPortrait ? 1.5 : 3.2, 0.0, Math.pow(zNorm, 1.35));
+    const targetX = clamp(baseOffsetX - (cam.x || 0) * 0.025, -14.0, 20.0);
     const targetZ = clamp(-(cam.y || 0) * 0.023, -8.5, 8.5);
     const bodyY = this.giant.bodyGroup.position.y;
-    const targetY = bodyY + BACK_BASE_Y + lerp(-1.1, 0.75, tDist);
+    const targetY = bodyY + BACK_BASE_Y + lerp(-4.4, 0.75, tDist);
 
     this._camTarget.set(targetX, targetY, targetZ);
 
@@ -921,7 +960,7 @@ export class Renderer3D {
 
     const horiz = Math.cos(elev) * dist;
     const camX = targetX + Math.sin(azimuth) * horiz + shakeX;
-    const camY = Math.max(4.5, targetY + Math.sin(elev) * dist);
+    const camY = Math.max(5.0, targetY + Math.sin(elev) * dist);
     const camZ = targetZ + Math.cos(azimuth) * horiz;
 
     this.cam3d.position.set(camX, camY, camZ);
@@ -934,38 +973,30 @@ export class Renderer3D {
     const weatherType = state.weather?.type || 'clear';
     this._updateSky(biome, tod, weatherType);
 
-    // Sun/Moon arc in sky
+    // Warm golden sunlight glow arc in front of bg_vista sky
     const sunAngle = (tod - 0.25) * Math.PI * 2;
-    const sx = Math.cos(sunAngle) * 165;
-    const sy = Math.max(14, Math.sin(sunAngle) * 135 + 22);
-    this.sunSprite.position.set(sx, sy, -172);
-    this.sunLight.position.set(clamp(sx * 0.4, -60, 60), Math.max(22, sy * 0.5), 34);
+    const sx = Math.cos(sunAngle) * 115 + 24;
+    const sy = clamp(Math.sin(sunAngle) * 52 + 28, 18, 68);
+    this.sunSprite.position.set(sx, sy, -152);
+    this.sunLight.position.set(clamp(sx * 0.4, -60, 60), Math.max(26, sy * 0.7), 34);
 
     // Subtle parallax shift for painted Ghibli mountain vista so edges never show
     if (this.bgVistaMesh) {
       this.bgVistaMesh.position.x = this._camTarget.x * 0.45;
     }
 
-    // Scroll valley floor & tint to biome
+    // Scroll sunlit painted valley floor smoothly with state.distance
     const dist = state.distance || 0;
-    this.groundMat.color.set(biome.ground || '#3d5846');
-    this.groundTex.offset.x = (dist * 0.06) % 1;
-
-    // Scroll 3 parallax Ghibli mountain ridges
-    for (const r of this.ridges) {
-      r.mat.color.set(biome[r.spec.colorKey] || '#618772');
-      const span = r.spec.width * 0.5;
-      r.mesh.position.x = -((dist * r.spec.speed * 1.4) % span) + span * 0.5;
-    }
+    this.groundTex.offset.x = (dist * 0.045) % 1;
 
     // Update drifting layered 3D cumulus clouds
     let ci = 0;
-    const cloudTint = this._color.set('#fffdf5').lerp(this._colorB.set(biome.skyBottom || '#e5e9cf'), 0.26);
+    const cloudTint = this._color.set('#fffdf6').lerp(this._colorB.set('#f5ebbe'), 0.22);
     if (weatherType === 'rain') cloudTint.lerp(this._colorB.set('#96a8b5'), 0.35);
     this.cloudMat.color.copy(cloudTint);
 
     for (const cl of this.cloudClusters) {
-      const cx = (((cl.x - nowSec * cl.speed - dist * 0.14 + 130) % 260) + 260) % 260 - 130;
+      const cx = (((cl.x - nowSec * cl.speed - dist * 0.14 + 135) % 270) + 270) % 270 - 135;
       for (const p of cl.puffs) {
         this._dummy.position.set(cx + p.ox, cl.y + p.oy + Math.sin(nowSec * 0.4 + cl.z) * 0.25, cl.z + p.oz);
         this._dummy.scale.set(p.sx, p.sy, p.sz);
